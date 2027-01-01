@@ -242,3 +242,15 @@ button:disabled {cursor:not-allowed;opacity:.55}
 .search-summary strong{font-weight:500}
 
 .housing-consent{font-size:14px;color:var(--muted-foreground)}
+
+.top {gap:24px}
+.top > :first-child {flex:none}
+.portal-name {display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin-right:auto;font:700 18px/1.25 var(--site-sans);color:var(--popover-foreground)}
+.portal-name span {padding:5px 8px;border:1px solid currentColor;border-radius:var(--radius);color:var(--accent);font:600 11px/1 var(--site-sans);letter-spacing:.09em;text-transform:uppercase;white-space:nowrap}
+@media(max-width:680px){
+ .top {display:grid;grid-template-columns:auto 1fr;gap:6px 16px}
+ .top > :first-child {grid-row:1/3}
+ .top img {width:68px}
+ .portal-name {font-size:16px}
+ .top .back {justify-self:start;font-size:11px;min-height:30px;padding:5px 9px}
+}
