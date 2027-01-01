@@ -4,6 +4,12 @@ const $=i=>document.getElementById(i),app=$('app');
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ROUTES={nomad:'Digital nomad',self:'Self-employed',investor:'Investor'};
 const FORMS={unsure:'Not sure yet',sole:'Sole trader (person fizik)',company:'Limited company (sh.p.k.)'};
+const CITIES=['Not decided yet','Berat','Durrës','Elbasan','Fier','Gjirokastër','Himarë','Korçë','Kukës','Lezhë','Lushnjë','Pogradec','Sarandë','Shkodër','Tirana','Vlorë','Another place'];
+const regions=new Intl.DisplayNames(['en'],{type:'region'});
+const COUNTRIES='AF AL DZ AD AO AG AR AM AU AT AZ BS BH BD BB BY BE BZ BJ BT BO BA BW BR BN BG BF BI KH CM CA CV CF TD CL CN CO KM CG CD CR CI HR CU CY CZ DK DJ DM DO EC EG SV GQ ER EE SZ ET FJ FI FR GA GM GE DE GH GR GD GT GN GW GY HT HN HK HU IS IN ID IR IQ IE IL IT JM JP JO KZ KE KI XK KW KG LA LV LB LS LR LY LI LT LU MO MG MW MY MV ML MT MH MR MU MX FM MD MC MN ME MA MZ MM NA NR NP NL NZ NI NE NG KP MK NO OM PK PW PS PA PG PY PE PH PL PT QA RO RU RW KN LC VC WS SM ST SA SN RS SC SL SG SK SI SB SO ZA KR SS ES LK SD SR SE CH SY TW TJ TZ TH TL TG TO TT TN TR TM TV UG UA AE GB US UY UZ VU VA VE VN YE ZM ZW'.split(' ').map(c=>regions.of(c)).sort((a,b)=>a.localeCompare(b,'en')).concat('Stateless or other');
+const ISO=/^\d{4}-\d\d-\d\d$/;
+const today=()=>{const d=new Date();return [d.getFullYear(),d.getMonth()+1,d.getDate()].map(n=>String(n).padStart(2,'0')).join('-')};
+const longDate=v=>{const [y,m,d]=v.split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'})};
 const PERMIT='Permit',BIZ='Business registration';
 const COMMON=['Copy of your valid passport','Photo taken in the last 6 months, 47 x 36 mm','Proof of housing in Albania: certificate or lease contract'];
 const EXTRA={
@@ -28,7 +34,7 @@ const digits=p=>String(p||'').replace(/\D/g,'').replace(/^00/,'');
 const wa=(p,t)=>'https://wa.me/'+digits(p)+'?text='+encodeURIComponent(t);
 const list=a=>[...[...COMMON,...(EXTRA[a.route]||[])].map(t=>({t,g:PERMIT,s:0})),
  ...(a.route==='nomad'?[]:a.form==='company'?COMPANY.map(t=>({t,g:BIZ,s:0})):[{t:a.form==='sole'?'Sole trader papers: your lawyer will confirm the list':'Business type: your lawyer will confirm it, then the list',g:BIZ,s:0}])];
-const val=(k,a)=>k==='route'?ROUTES[a.route]:k==='form'?(a.route==='nomad'?'':FORMS[a.form]):a[k];
+const val=(k,a)=>k==='route'?ROUTES[a.route]:k==='form'?(a.route==='nomad'?'':FORMS[a.form]):k==='when'&&ISO.test(a.when||'')?longDate(a.when):a[k];
 const summary=()=>'New client intake\n'+FIELDS.map(([l,k])=>[l,String(val(k,S.a)||'').replace(/\s+/g,' ').trim()]).filter(x=>x[1]).map(x=>x.join(': ')).join('\n')+'\nAlready have: '+list(S.a).filter(d=>S.have[d.g+d.t]).length+' of '+list(S.a).length+' documents';
 const parse=t=>{const a=blank();for(const [l,k] of FIELDS){const m=t.split('\n').find(x=>x.trim().toLowerCase().startsWith(l.toLowerCase()+':'));if(!m)continue;const v=m.trim().slice(l.length+1).trim().slice(0,300);
  if(k==='route')a.route=Object.keys(ROUTES).find(r=>ROUTES[r].toLowerCase()===v.toLowerCase())||'';else if(k==='form')a.form=Object.keys(FORMS).find(r=>FORMS[r].toLowerCase()===v.toLowerCase())||'unsure';else a[k]=v}return a};
@@ -36,6 +42,7 @@ let tt;const toast=t=>{$('toast').textContent=t;clearTimeout(tt);tt=setTimeout((
 const save=f=>q=q.then(f).then(()=>true,()=>{toast('Not saved. Check your connection and try again.');return false});
 const keep=()=>{try{localStorage.setItem('intake-draft',JSON.stringify({step:S.step,big:S.big,a:S.a,have:S.have}))}catch{}};
 const inp=(k,l,x='')=>`<label for="f-${k}">${l}<input id="f-${k}" data-k="${k}" value="${esc(S.a[k])}" ${x}></label>`;
+const pick=(k,l,o,x='')=>`<label for="f-${k}">${l}<select id="f-${k}" data-k="${k}" ${x}><option value="">Choose</option>${o.map(v=>`<option${S.a[k]===v?' selected':''}>${esc(v)}</option>`).join('')}</select></label>`;
 const groups=(docs,row)=>[PERMIT,BIZ,'Added by lawyer'].map(g=>{const d=docs.map((x,i)=>({...x,i})).filter(x=>x.g===g);return d.length?`<section><h3>${g}</h3><ul>${d.map(row).join('')}</ul></section>`:''}).join('');
 
 function client(){
@@ -52,9 +59,9 @@ function client(){
  ${inp('name','Full name, as in your passport','required maxlength="120" autocomplete="name"')}
  ${inp('phone','WhatsApp number, with country code','required type="tel" autocomplete="tel" placeholder="+44 …" maxlength="30"')}
  ${inp('email','Email','type="email" autocomplete="email" maxlength="120"')}
- ${inp('nat','Nationality','required maxlength="60"')}
- ${inp('city','City in Albania','maxlength="60" placeholder="Vlorë"')}
- ${inp('when','When do you plan to move?','maxlength="60" placeholder="For example, March"')}
+ ${pick('nat','Country of your passport',COUNTRIES,'required autocomplete="country-name"')}
+ ${pick('city','City in Albania',CITIES)}
+ ${inp('when','When do you plan to move? A rough date is fine.',`type="date" min="${today()}"`)}
  <p class="mute">Don't enter your passport number here.</p>
  <div class="row">${back}<button class="main">Next</button></div></form>`;
  if(S.step===2)return `<form class="stack">${bar}<h2>${a.route==='nomad'?'About your work':'About your business'}</h2>
@@ -138,5 +145,9 @@ async function connect(){
  db.doc('settings/firm').onSnapshot(s=>{firm=s.exists?String(s.data().phone||''):'';soft()},()=>{});
  db.collection('cases').onSnapshot(s=>{clearTimeout(slow);dbErr='';cases=s.docs.map(d=>({...d.data(),id:d.id})).sort((a,b)=>(b.created||0)-(a.created||0));soft()},()=>{clearTimeout(slow);cases=null;dbErr='Only the law firm can open the client list.';soft()});
 }
-const start=d=>{if(d?.S)S={...S,...d.S};else try{const o=JSON.parse(localStorage.getItem('intake-draft'));if(o?.a)S={...S,...o,a:{...blank(),...o.a}}}catch{}draw();connect()};
+const start=d=>{if(d?.S)S={...S,...d.S};else try{const o=JSON.parse(localStorage.getItem('intake-draft'));if(o?.a)S={...S,...o,a:{...blank(),...o.a}}}catch{}
+ // Drop saved answers that the dropdowns and date picker cannot show.
+ const a=S.a;if(!COUNTRIES.includes(a.nat))a.nat='';if(!CITIES.includes(a.city))a.city='';if(!ISO.test(a.when)||a.when<today())a.when='';
+ if(S.step>1&&!a.nat)S.step=1;
+ draw();connect()};
 start();
