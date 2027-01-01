@@ -1,4 +1,4 @@
-import {openStore,isStaff,markStaff} from './store.js';
+import {openStore,isStaff,markStaff,files} from './store.js';
 
 const $=i=>document.getElementById(i),app=$('app');
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -41,26 +41,48 @@ const STAGES=[
 const STATUS=['Missing','Received','Approved'];
 const FIELDS=[['Route','route'],['Name','name'],['WhatsApp','phone'],['Email','email'],['Nationality','nat'],['City in Albania','city'],['Planned move','when'],['Business type','form'],['Business name','biz'],['What it does','activity']];
 const blank=()=>({route:'',name:'',cc:'',num:'',phone:'',email:'',nat:'',city:'',when:'',form:'unsure',biz:'',activity:''});
-let S={step:0,big:'',a:blank(),have:{},ok:false,open:null,add:false,paste:'',sure:false};
-let db=null,cases=null,firm='',dbErr='',pending=false,q=Promise.resolve();
-const view=()=>location.hash==='#firm'?'firm':'client';
+let S={step:0,big:'',a:blank(),have:{},open:null,add:false,sure:false};
+let uploads={},moved=false,db=null,cases=null,firm='',dbErr='',pending=false,q=Promise.resolve();
+const view=()=>/^\/admin(\/(entries|settings))?\/?$/.test(location.pathname)?'firm':'client';
+const section=()=>location.pathname.split('/')[2]||'home';
 const digits=p=>String(p||'').replace(/\D/g,'').replace(/^00/,'');
 const wa=(p,t)=>'https://wa.me/'+digits(p)+'?text='+encodeURIComponent(t);
 const list=a=>[...[...COMMON,...(EXTRA[a.route]||[])].map(t=>({t,g:PERMIT,s:0})),
  ...(a.route==='nomad'?[]:a.form==='company'?COMPANY.map(t=>({t,g:BIZ,s:0})):[{t:a.form==='sole'?'Sole trader papers: your lawyer will confirm the list':'Business type: your lawyer will confirm it, then the list',g:BIZ,s:0}])];
 const val=(k,a)=>k==='route'?ROUTES[a.route]:k==='form'?(a.route==='nomad'?'':FORMS[a.form]):k==='when'&&ISO.test(a.when||'')?longDate(a.when):a[k];
 const summary=()=>'New visa and permit enquiry\n'+FIELDS.map(([l,k])=>[l,String(val(k,S.a)||'').replace(/\s+/g,' ').trim()]).filter(x=>x[1]).map(x=>x.join(': ')).join('\n')+'\nAlready have: '+list(S.a).filter(d=>S.have[d.g+d.t]).length+' of '+list(S.a).length+' documents';
-const parse=t=>{const a=blank();for(const [l,k] of FIELDS){const m=t.split('\n').find(x=>x.trim().toLowerCase().startsWith(l.toLowerCase()+':'));if(!m)continue;const v=m.trim().slice(l.length+1).trim().slice(0,300);
- if(k==='route')a.route=Object.keys(ROUTES).find(r=>ROUTES[r].toLowerCase()===v.toLowerCase())||'';else if(k==='form')a.form=Object.keys(FORMS).find(r=>FORMS[r].toLowerCase()===v.toLowerCase())||'unsure';else a[k]=v}return a};
 let tt;const toast=t=>{$('toast').textContent=t;clearTimeout(tt);tt=setTimeout(()=>$('toast').textContent='',3500)};
 const save=f=>q=q.then(f).then(()=>true,()=>{toast('Not saved. Check your connection and try again.');return false});
-const keep=()=>{try{localStorage.setItem('intake-draft',JSON.stringify({step:S.step,big:S.big,a:S.a,have:S.have}))}catch{}};
+const keep=()=>{try{localStorage.setItem('intake-draft',JSON.stringify({step:S.step,big:S.big,a:S.a,have:S.have,eid:S.eid}))}catch{}};
 const inp=(k,l,x='')=>`<label for="f-${k}">${l}<input id="f-${k}" data-k="${k}" value="${esc(S.a[k])}" ${x}></label>`;
 const pick=(k,l,o,x='')=>`<label for="f-${k}">${l}<select id="f-${k}" data-k="${k}" ${x}><option value="">Choose</option>${o.map(v=>`<option${S.a[k]===v?' selected':''}>${esc(v)}</option>`).join('')}</select></label>`;
 const groups=(docs,row)=>[PERMIT,BIZ,'Added by lawyer'].map(g=>{const d=docs.map((x,i)=>({...x,i})).filter(x=>x.g===g);return d.length?`<section><h3>${g}</h3><ul>${d.map(row).join('')}</ul></section>`:''}).join('');
 
+const FLD={
+ name:a=>inp('name','Full name, as in your passport','required maxlength="120" autocomplete="name"'),
+ phone:a=>`<div class="field"><label for="f-num">Phone number</label><div class="phone"><span class="code"><span id="code">${code(a.cc)}</span><select id="f-cc" data-k="cc" aria-label="Country code" required><option value="">Choose a country</option>${PLACES.map(c=>`<option value="${c.id}"${c.id===a.cc?' selected':''}>${esc(c.name)} +${c.dial}</option>`).join('')}</select></span><input id="f-num" data-k="num" value="${esc(a.num)}" required type="tel" autocomplete="tel" maxlength="30"></div></div>`,
+ email:a=>inp('email','Email','type="email" autocomplete="email" maxlength="120"'),
+ nat:a=>pick('nat','Nationality',COUNTRIES,'required autocomplete="country-name"'),
+ city:a=>pick('city','City in Albania',CITIES),
+ when:a=>inp('when','Move date',`type="date" min="${today()}"`),
+ biz:a=>inp('biz',a.route==='nomad'?'Employer name':'Business name, if you have one','maxlength="120"'),
+ activity:a=>inp('activity',a.route==='nomad'?'What is your job?':'What will the business do?','required maxlength="250"'),
+ form:a=>`<label for="f-form">Business type<select id="f-form" data-k="form">${Object.entries(FORMS).map(([k,v])=>`<option value="${k}"${a.form===k?' selected':''}>${v}</option>`).join('')}</select></label>`,
+ route:a=>`<label for="f-route">Permit<select id="f-route" data-k="route">${Object.entries(ROUTES).map(([k,v])=>`<option value="${k}"${a.route===k?' selected':''}>${v}</option>`).join('')}</select></label>`};
+const tabs=(label,items)=>`<nav class="tabs" aria-label="${label}">${items.map(([k,h,t])=>`<a href="${h}"${section()===k?' aria-current="page"':''}>${t}</a>`).join('')}</nav>`;
+const clientNav=()=>tabs('Dashboard',[['home','/dashboard','Home'],['profile','/dashboard/profile','My Profile'],['documents','/dashboard/documents','Documents']]);
+const size=n=>n<1048576?Math.max(1,Math.round(n/1024))+' KB':(n/1048576).toFixed(1)+' MB';
+function profile(){
+ const a=S.a,keys=['route','name','phone','email','nat','city','when',...(a.route==='nomad'?[]:['form']),'biz','activity'];
+ return clientNav()+`<form class="stack">${keys.map(k=>FLD[k](a)).join('')}<button class="main">Save</button></form>`;
+}
+function documents(){
+ const a=S.a;
+ return clientNav()+`<div class="stack"><p class="mute">PDF, JPG or PNG, up to 10 MB each. Files are saved in this browser only and are not sent to your lawyer.</p>
+ <ul class="rows">${list(a).map((d,i)=>{const k=d.g+d.t,f=uploads[k];return `<li class="item"><span>${esc(d.t)}${f?`<small>${esc(f.name)}, ${size(f.size)}</small>`:''}</span><span class="acts">${f?`<button type="button" class="small" data-act="viewf" data-v="${esc(k)}" aria-label="View ${esc(d.t)}">View</button><button type="button" class="small" data-act="delf" data-v="${esc(k)}" aria-label="Remove ${esc(d.t)}">Remove</button>`:`<label class="btn small up">Upload<input type="file" id="u${i}" data-up="${esc(k)}" accept=".pdf,.jpg,.jpeg,.png" aria-label="Upload ${esc(d.t)}"></label>`}</span></li>`}).join('')}</ul></div>`;
+}
 function client(){
- const a=S.a,bar=`<div class="bar" role="img" aria-label="Step ${S.step+1} of 4"><i style="width:${(S.step+1)*25}%"></i></div>`;
+ const a=S.a,bar=`<div class="bar" role="img" aria-label="Step ${S.step+1} of 3"><i style="width:${(S.step+1)/3*100}%"></i></div>`;
  const back='<button type="button" data-act="back">Back</button>';
  const p=(act,v,on,b,s)=>`<button type="button" class="pick" data-act="${act}" data-v="${v}" aria-pressed="${on}"><b>${b}</b><span>${s}</span></button>`;
  if(S.step===0)return `<div class="stack">${bar}<h2>Why are you moving?</h2>
@@ -70,40 +92,61 @@ function client(){
  <p class="mute">Your lawyer confirms the right permit before anything is sent.</p>
  ${a.route?'<button type="button" class="main" data-act="next">Next</button>':''}</div>`;
  if(S.step===1)return `<form class="stack">${bar}<h2>About you</h2>
- ${inp('name','Full name, as in your passport','required maxlength="120" autocomplete="name"')}
- <div class="field"><label for="f-num">Phone number</label><div class="phone"><span class="code"><span id="code">${code(a.cc)}</span><select id="f-cc" data-k="cc" aria-label="Country code" required><option value="">Choose a country</option>${PLACES.map(c=>`<option value="${c.id}"${c.id===a.cc?' selected':''}>${esc(c.name)} +${c.dial}</option>`).join('')}</select></span><input id="f-num" data-k="num" value="${esc(a.num)}" required type="tel" autocomplete="tel" maxlength="30"></div></div>
- ${inp('email','Email','type="email" autocomplete="email" maxlength="120"')}
- ${pick('nat','Nationality',COUNTRIES,'required autocomplete="country-name"')}
- ${pick('city','City in Albania',CITIES)}
- ${inp('when','Move date',`type="date" min="${today()}"`)}
+ ${FLD.name(a)}
+ ${FLD.phone(a)}
+ ${FLD.email(a)}
+ ${FLD.nat(a)}
+ ${FLD.city(a)}
+ ${FLD.when(a)}
  <p class="mute">Don't enter your passport number here.</p>
  <div class="row">${back}<button class="main">Next</button></div></form>`;
  if(S.step===2)return `<form class="stack">${bar}<h2>${a.route==='nomad'?'About your work':'About your business'}</h2>
- ${a.route==='nomad'?'':`<label for="f-form">Business type<select id="f-form" data-k="form">${Object.entries(FORMS).map(([k,v])=>`<option value="${k}"${a.form===k?' selected':''}>${v}</option>`).join('')}</select></label>`}
- ${inp('biz',a.route==='nomad'?'Employer name':'Business name, if you have one','maxlength="120"')}
- ${inp('activity',a.route==='nomad'?'What is your job?':'What will the business do?','required maxlength="250"')}
+ ${a.route==='nomad'?'':FLD.form(a)}
+ ${FLD.biz(a)}
+ ${FLD.activity(a)}
  <div class="row">${back}<button class="main">Show my documents</button></div></form>`;
- return `<div class="stack">${bar}<h2>Your document list</h2><p>Tick what you already have. Don't upload anything here; your lawyer will tell you how to send it.</p>
- ${groups(list(a),d=>`<li><label class="tick" for="h${d.i}"><input type="checkbox" id="h${d.i}" data-have="${esc(d.g+d.t)}"${S.have[d.g+d.t]?' checked':''}><span>${esc(d.t)}</span></label></li>`)}
- <p class="mute">Based on the official <a href="https://e-albania.al/assets/services/DPPSH/15146_LU_Documets.pdf">e-Albania permit list</a>${a.route!=='nomad'&&a.form==='company'?' and the <a href="https://qkb.gov.al/?p=12920">QKB company list</a>':''}, checked 1 January 2027. Papers from abroad may need a certified Albanian translation.</p>
- <div class="box"><h3>Send to your lawyer</h3><label class="tick" for="ok"><input type="checkbox" id="ok"${S.ok?' checked':''}><span>The law firm may use these details for my case and message me on WhatsApp.</span></label>
- ${S.ok?`<a class="btn main" target="_blank" rel="noopener" href="${esc(wa(firm,summary()))}">Open WhatsApp</a><button type="button" data-act="copy">Copy my answers</button>${cases&&isStaff()?'<button type="button" data-act="addself">Add to law firm list</button>':''}`:''}</div>
- <div class="row">${back}<button type="button" data-act="reset">Start again</button></div></div>`;
+ if(section()==='profile')return profile();
+ if(section()==='documents')return documents();
+ const docs=list(a),ready=docs.filter(d=>S.have[d.g+d.t]).length;
+ // The last two steps follow the stage the law firm sets in Admin.
+ const stage=cases?.find(x=>x.id===S.eid)?.stage||0;
+ const steps=[
+ ['Your details',true,`<p>Check your contact details, move date and ${a.route==='nomad'?'work':'business'} information. Use “Edit details” below to make changes.</p><dl class="details">${FIELDS.filter(([,k])=>val(k,a)).map(([l,k])=>`<div><dt>${{route:'Permit',phone:'Phone number',when:'Move date',...(a.route==='nomad'?{biz:'Employer',activity:'Job description'}:{activity:'Business description'})}[k]||l}</dt><dd>${esc(val(k,a))}</dd></div>`).join('')}</dl><p><a href="/dashboard/profile">Edit details</a></p>`],
+ ['Your documents',ready===docs.length,`<p>${ready} of ${docs.length} ready. Tick each document when you have it, or upload it in <a href="/dashboard/documents">Documents</a>.</p>
+ <ul>${docs.map((d,i)=>`<li><label class="tick" for="h${i}"><input type="checkbox" id="h${i}" data-have="${esc(d.g+d.t)}"${S.have[d.g+d.t]?' checked':''}><span>${esc(d.t)}</span></label></li>`).join('')}</ul>
+ <p class="mute">Based on the official <a href="https://e-albania.al/assets/services/DPPSH/15146_LU_Documets.pdf">e-Albania permit list</a>${a.route!=='nomad'&&a.form==='company'?' and the <a href="https://qkb.gov.al/?p=12920">QKB company list</a>':''}, checked 1 January 2027. Papers from abroad may need a certified Albanian translation.</p>`],
+ ['Lawyer review',stage>=3,'<p>Your lawyer checks everything and sends your application.</p>'],
+ ['Decision',stage>=5,'<p>The authorities decide on your application.</p>']];
+ const now=steps.findIndex(x=>!x[1]);
+ const at=S.at??(now<0?steps.length-1:now);
+ const state=i=>steps[i][1]?'Done':i===now?'In progress':'Not started';
+ return clientNav()+`<div class="stack"><h2>Your progress</h2>
+ <ol class="steps">${['Details','Documents','Review','Decision'].map((t,i)=>`<li><button type="button" id="s${i}" data-act="step" data-v="${i}" class="${steps[i][1]?'done':i===now?'now':''}"${i===at?' aria-current="step"':''}>${t}</button></li>`).join('')}</ol>
+ <section class="step"><small>Step ${at+1} of ${steps.length}: ${state(at)}</small><h3>${steps[at][0]}</h3>${steps[at][2]}</section>
+ <div class="row">${at?`<button type="button" data-act="step" data-v="${at-1}">Previous</button>`:''}${at<steps.length-1?`<button type="button" class="main" data-act="step" data-v="${at+1}">Next</button>`:''}</div></div>`;
 }
 const left=c=>(c.docs||[]).filter(d=>!d.s).length;
+const adminNav=()=>tabs('Admin',[['home','/admin','Home'],['entries','/admin/entries','Entries'],['settings','/admin/settings','Settings']]);
+const entryRows=a=>`<div class="cases">${a.map(x=>`<button type="button" class="case" data-act="open" data-v="${esc(x.id)}"><b>${esc(x.name)}<i style="font-style:normal">${left(x)?left(x)+' missing':'All in'}</i></b><span>${esc(ROUTES[x.route]||'Route not set')}, ${esc((STAGES[x.stage]||STAGES[0])[0].toLowerCase())}</span></button>`).join('')}</div>`;
+const homeView=()=>{const open=cases.filter(left).length;return `<div class="stack"><h2>Overview</h2>
+ <dl class="stats"><div><dt>Entries</dt><dd>${cases.length}</dd></div><div><dt>Missing documents</dt><dd>${open}</dd></div><div><dt>Documents complete</dt><dd>${cases.length-open}</dd></div></dl>
+ <h3>Latest entries</h3>${cases.length?entryRows(cases.slice(0,5))+'<p><a href="/admin/entries">View all entries</a></p>':'<p class="mute">No entries yet.</p>'}</div>`};
+const settingsView=()=>`<div class="stack"><h2>Settings</h2><div class="box"><label for="firm">Law firm's WhatsApp number<input id="firm" type="tel" value="${esc(firm)}" placeholder="+355 …"></label><p class="mute">Clients' answers open in a chat with this number.</p><button type="button" data-act="firm">Save number</button></div></div>`;
 function firmView(){
- if(dbErr)return `<div class="stack"><h2>Client list</h2><p>${esc(dbErr)}</p></div>`;
- if(!cases)return '<p>Loading clients…</p>';
+ if(section()==='settings'&&!dbErr)return settingsView();
+ if(dbErr)return `<div class="stack"><h2>Entries</h2><p>${esc(dbErr)}</p></div>`;
+ if(!cases)return '<p>Loading entries…</p>';
+ if(section()==='home')return homeView();
  const c=cases.find(x=>x.id===S.open);
- if(!c)return `<div class="stack"><h2>${cases.length?cases.length+(cases.length===1?' client':' clients'):'No clients yet'}</h2>
- ${cases.length?`<div class="cases">${cases.map(x=>`<button type="button" class="case" data-act="open" data-v="${esc(x.id)}"><b>${esc(x.name)}<i style="font-style:normal">${left(x)?left(x)+' missing':'All in'}</i></b><span>${esc(ROUTES[x.route]||'Route not set')}, ${esc((STAGES[x.stage]||STAGES[0])[0].toLowerCase())}</span></button>`).join('')}</div>`:'<p>When a client sends their answers on WhatsApp, copy the message and paste it here.</p>'}
+ if(!c)return `<div class="stack"><h2>${cases.length?'Entries ('+cases.length+')':'No entries yet'}</h2>
+ ${cases.length?entryRows(cases):'<p>Forms sent from this browser will show here.</p>'}
  <p class="mute">This list is saved in this browser only.</p>
- <div class="box"><label for="paste">Paste a client's WhatsApp message<textarea id="paste" placeholder="New visa and permit enquiry…">${esc(S.paste)}</textarea></label><button type="button" class="main" data-act="import">Add client</button></div>
- <div class="box"><label for="firm">Law firm's WhatsApp number<input id="firm" type="tel" value="${esc(firm)}" placeholder="+355 …"></label><p class="mute">Clients' answers open in a chat with this number.</p><button type="button" data-act="firm">Save number</button></div></div>`;
+
+ </div>`;
  const st=STAGES[c.stage]||STAGES[0],miss=(c.docs||[]).filter(d=>!d.s);
  let due='';if(/^\d{4}-\d\d-\d\d$/.test(c.filed||'')){const [y,m,d]=c.filed.split('-').map(Number);due=new Date(y,m-1,d+84).toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'})}
  const msg=`Hello ${c.name}, for your ${(ROUTES[c.route]||'').toLowerCase()} case in Albania we still need:\n\n${miss.map(d=>'- '+d.t).join('\n')}\n\nPlease reply here if you have a question.`;
- return `<div class="stack"><div><button type="button" class="plain" data-act="close">All clients</button></div><div><h2>${esc(c.name)}</h2><p class="mute">${FIELDS.filter(([,k])=>k!=='name'&&val(k,c)).map(([l,k])=>l+': '+esc(val(k,c))).join('<br>')}</p></div>
+ return `<div class="stack"><div><button type="button" class="plain" data-act="close">All entries</button></div><div><h2>${esc(c.name)}</h2><p class="mute">${FIELDS.filter(([,k])=>k!=='name'&&val(k,c)).map(([l,k])=>l+': '+esc(val(k,c))).join('<br>')}</p></div>
  <div class="box"><label for="stage">Stage<select id="stage">${STAGES.map((s,i)=>`<option value="${i}"${i===c.stage?' selected':''}>${s[0]}</option>`).join('')}</select></label><p>${st[1]}</p>
  ${c.stage>=3?`<label for="filed">Date sent online<input type="date" id="filed" value="${esc(c.filed)}"></label>${due?`<p>The official limit is 12 weeks, which ends on <b>${due}</b>.</p>`:''}`:''}</div>
  ${miss.length?`<a class="btn main" target="_blank" rel="noopener" href="${esc(wa(c.phone,msg))}">Remind on WhatsApp: ${miss.length} missing</a>`:'<p><b>Every document is in.</b></p>'}
@@ -112,23 +155,34 @@ function firmView(){
  <label for="note">Notes<textarea id="note" maxlength="3000">${esc(c.note)}</textarea></label>
  <button type="button" data-act="del">${S.sure?'Tap again to delete for good':'Delete client'}</button></div>`;
 }
-function draw(){const v=view();if(v==='firm')markStaff();$('staff').hidden=!isStaff();$('swap').href=v==='firm'?'#client':'#firm';$('swap').textContent=v==='firm'?'Open the visa checklist':'Staff: client list';app.innerHTML=v==='firm'?firmView():client();pending=false}
+// The form lives at / and the finished checklist at /dashboard.
+function draw(){const v=view();if(v==='client'){const to=S.step===3?'/dashboard':'/',there=S.step===3?/^\/dashboard(\/(profile|documents))?\/?$/.test(location.pathname):location.pathname==='/';if(!there)history[S.step===3&&moved?'pushState':'replaceState'](null,'',to)}moved=false;if(v==='firm')markStaff();$('staff').hidden=v==='firm'||!isStaff();$('back').href=v==='firm'?'/':'https://vloralegaladvice.com/';$('back').textContent=v==='firm'?'View Portal':'Back to Main Site';if(v==='firm'){$('head').textContent='Admin';$('sub').textContent='See and manage client entries.'}else{const d=S.step===3;$('head').textContent=d?{profile:'My Profile',documents:'Documents'}[section()]||'Dashboard':'Albania Visa & Permit Checklist';$('sub').textContent=d?ROUTES[S.a.route]+' permit':'Find the documents you need for your move and business setup.'}app.innerHTML=v==='firm'?adminNav()+firmView():client();pending=false;document.documentElement.classList.remove('wait')}
 const soft=()=>{const e=document.activeElement;if(app.contains(e)&&/INPUT|TEXTAREA|SELECT/.test(e.tagName))pending=true;else draw()};
 const go=()=>{draw();scrollTo(0,0)};
 const patch=(c,o)=>{Object.assign(c,o);return save(()=>db.doc('cases/'+c.id).update(o))};
-const addCase=async a=>{const id='c'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),o={...a,stage:0,docs:list(a),filed:'',note:'',created:Date.now()};
- if(await save(()=>db.doc('cases/'+id).set(o))){if(!cases.some(x=>x.id===id))cases=[{...o,id},...cases];S.open=id;S.paste='';S.sure=false;toast('Client added');if(view()!=='firm')location.hash='firm';else go()}};
+// Puts a submitted form into Admin in this browser. Sending it again updates the same entry.
+const saveEntry=()=>{if(!db)return;const docs=list(S.a),old=S.eid&&cases?.find(x=>x.id===S.eid);
+ if(old){const same=docs.every(d=>(old.docs||[]).some(x=>x.g===d.g&&x.t===d.t));return save(()=>db.doc('cases/'+old.id).update({...S.a,...(same?{}:{docs})}))}
+ S.eid='c'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);keep();
+ return save(()=>db.doc('cases/'+S.eid).set({...S.a,stage:0,docs,filed:'',note:'',created:Date.now()}))};
+const upload=async(k,file)=>{if(!file)return;
+ if(!['application/pdf','image/jpeg','image/png'].includes(file.type)){toast('Use a PDF, JPG or PNG file.');draw();return}
+ if(file.size>10485760){toast('That file is over 10 MB.');draw();return}
+ const f={name:file.name,size:file.size,blob:file};
+ try{await files.put(k,f);uploads[k]=f;S.have[k]=true;keep();toast('File saved in this browser')}catch{toast('Could not save the file. Try again.')}draw()};
 const cur=()=>cases?.find(x=>x.id===S.open);
 const fixPhone=()=>{splitPhone(S.a);$('f-num').value=S.a.num;$('f-cc').value=S.a.cc;$('code').textContent=code(S.a.cc);S.a.phone=fullPhone(S.a);keep()};
 
 app.addEventListener('submit',e=>{e.preventDefault();
- if(S.step===1){const f=$('f-num'),n=digits(S.a.phone).length;if(n<8||n>15){f.setCustomValidity('Check the phone number');f.reportValidity();return}}
- S.step++;keep();go()});
-app.addEventListener('input',e=>{const t=e.target;if(t.dataset.k){S.a[t.dataset.k]=t.value;t.setCustomValidity('');if(t.id==='f-num'||t.id==='f-cc'){if(t.id==='f-num'&&e.inputType!=='insertText')fixPhone();$('code').textContent=code(S.a.cc);S.a.phone=fullPhone(S.a)}keep()}if(t.id==='paste')S.paste=t.value});
+ if(S.step===1||S.step===3){const f=$('f-num'),n=digits(S.a.phone).length;if(n<8||n>15){f.setCustomValidity('Check the phone number');f.reportValidity();return}}
+ if(S.step===3){keep();saveEntry();toast('Saved');return}
+ S.step++;moved=true;keep();if(S.step===3)saveEntry();go()});
+app.addEventListener('input',e=>{const t=e.target;if(t.dataset.k){S.a[t.dataset.k]=t.value;t.setCustomValidity('');if(t.id==='f-num'||t.id==='f-cc'){if(t.id==='f-num'&&e.inputType!=='insertText')fixPhone();$('code').textContent=code(S.a.cc);S.a.phone=fullPhone(S.a)}keep()}});
 app.addEventListener('change',e=>{const t=e.target,c=cur();
  if(t.id==='f-num')fixPhone();
- else if(t.dataset.have){S.have[t.dataset.have]=t.checked;keep();if(S.ok)draw()}
- else if(t.id==='ok'){S.ok=t.checked;draw();$('ok').focus()}
+ else if(t.id==='f-route'){S.big=S.a.route==='nomad'?'nomad':'business';keep();draw();$('f-route').focus()}
+ else if(t.dataset.up)upload(t.dataset.up,t.files[0]);
+ else if(t.dataset.have){S.at=1;S.have[t.dataset.have]=t.checked;keep();draw();$(t.id)?.focus()}
  else if(c&&t.id==='stage'){patch(c,{stage:+t.value});draw();$('stage').focus()}
  else if(c&&t.id==='filed'){patch(c,{filed:t.value});draw()}
  else if(c&&t.id==='note')patch(c,{note:t.value});
@@ -140,17 +194,22 @@ app.addEventListener('click',async e=>{const b=e.target.closest('[data-act]');if
  case'route':S.a.route=v;keep();draw();break;
  case'next':S.step=1;keep();go();break;
  case'back':S.step--;keep();go();break;
- case'reset':S.step=0;S.big='';S.a=blank();S.have={};S.ok=false;keep();go();break;
- case'copy':try{await navigator.clipboard.writeText(summary());toast('Copied')}catch{toast('Copying is blocked here. Use the WhatsApp button.')}break;
- case'addself':b.disabled=true;await addCase({...S.a});b.disabled=false;break;
- case'import':{const a=parse(S.paste);if(!a.name||!a.route){toast('This message needs a Route line and a Name line.');break}b.disabled=true;await addCase(a);b.disabled=false;break}
+ case'step':S.at=+v;draw();$('s'+v)?.focus();break;
+ case'viewf':{const u=URL.createObjectURL(uploads[v].blob);open(u,'_blank','noopener');setTimeout(()=>URL.revokeObjectURL(u),60000);break}
+ case'delf':if(confirm('Remove this file?'))try{await files.del(v);delete uploads[v];S.have[v]=false;keep();draw();toast('File removed')}catch{toast('Could not remove the file. Try again.')}break;
  case'firm':{const n=$('firm').value.trim();if(await save(()=>db.doc('settings/firm').set({phone:n}))){firm=n;toast('Number saved')}break}
- case'open':S.open=v;S.sure=false;go();break;
+ case'open':S.open=v;if(section()!=='entries')history.pushState(null,'','/admin/entries');S.sure=false;go();break;
  case'close':S.open=null;S.sure=false;go();break;
  case'adddoc':{const t=$('newdoc').value.trim();if(t&&c){patch(c,{docs:[...c.docs,{t,g:'Added by lawyer',s:0}]});draw()}break}
  case'del':if(!S.sure){S.sure=true;b.textContent='Tap again to delete for good'}else if(c&&await save(()=>db.doc('cases/'+c.id).delete())){cases=cases.filter(x=>x.id!==c.id);S.open=null;S.sure=false;toast('Client deleted');go()}break;
  }});
-addEventListener('hashchange',go);
+addEventListener('popstate',()=>{if(location.pathname==='/'&&S.step===3)S.step=2;go()});
+// Switch admin and dashboard pages without reloading, so nothing flickers.
+document.addEventListener('click',e=>{const l=e.target.closest('a[href^="/admin"],a[href^="/dashboard"]');
+ if(!l||e.button||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
+ e.preventDefault();const tab=l.closest('.tabs');
+ if(l.pathname!==location.pathname)history.pushState(null,'',l.pathname);
+ S.open=null;S.sure=false;S.at=null;go();if(tab)app.querySelector('.tabs [aria-current]')?.focus()});
 
 async function connect(){
  const slow=setTimeout(()=>{if(!cases){dbErr='The client list did not load. Reload the page to try again.';if(view()==='firm')soft()}},10000);
@@ -164,5 +223,5 @@ const start=d=>{if(d?.S)S={...S,...d.S};else try{const o=JSON.parse(localStorage
  const a=S.a;if(!COUNTRIES.includes(a.nat))a.nat='';if(!CITIES.includes(a.city))a.city='';if(!ISO.test(a.when)||a.when<today())a.when='';
  if(a.phone&&!a.cc){a.num=a.phone;splitPhone(a);a.phone=fullPhone(a)}
  if(S.step>1&&(!a.nat||!a.phone))S.step=1;
- draw();connect()};
+ draw();connect();files.all().then(f=>{uploads=f;if(section()==='documents')soft()},()=>{})};
 start();

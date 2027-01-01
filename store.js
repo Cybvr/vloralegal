@@ -50,3 +50,27 @@ export function isStaff() {
 export function markStaff() {
   try { localStorage.setItem('vlora-staff', '1'); } catch {}
 }
+
+// Uploaded documents, kept in this browser only.
+function withFiles(mode, run) {
+  return new Promise((done, fail) => {
+    const open = indexedDB.open('vlora-files', 1);
+    open.onupgradeneeded = () => open.result.createObjectStore('files');
+    open.onerror = () => fail(open.error);
+    open.onsuccess = () => {
+      const db = open.result, tx = db.transaction('files', mode), result = run(tx.objectStore('files'));
+      tx.oncomplete = () => { db.close(); done(result); };
+      tx.onabort = () => { db.close(); fail(tx.error); };
+    };
+  });
+}
+
+export const files = {
+  put: (key, file) => withFiles('readwrite', s => { s.put(file, key); }),
+  del: key => withFiles('readwrite', s => { s.delete(key); }),
+  clear: () => withFiles('readwrite', s => { s.clear(); }),
+  all: async () => {
+    const [keys, values] = await withFiles('readonly', s => [s.getAllKeys(), s.getAll()]);
+    return Object.fromEntries(keys.result.map((k, i) => [k, values.result[i]]));
+  },
+};

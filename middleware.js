@@ -18,7 +18,7 @@ async function signedIn(request, password) {
   return /^\d+$/.test(until) && Number(until) > Date.now() && same(mark || '', await sign('session:' + until, password));
 }
 
-const page = error => `<!DOCTYPE html>
+const page = (error, next) => `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -32,6 +32,7 @@ const page = error => `<!DOCTYPE html>
 <header><div class="wrap top"><img src="/logo.png" width="480" height="441" alt="Vlora legal advice and real estate"><a class="back" href="https://vloralegaladvice.com/">Back to Main Site</a></div></header>
 <main><form class="stack" method="post" action="/login">
 <h1>Log in</h1>
+<input type="hidden" name="next" value="${next}">
 <div class="field"><label for="password">Password</label><div class="secret"><input id="password" name="password" type="password" autocomplete="current-password" required autofocus${error ? ' aria-describedby="error"' : ''}><button type="button" class="eye" id="eye" aria-label="Show password" aria-pressed="false"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M4 4l16 16"/></svg></button></div></div>
 ${error ? `<p class="err" id="error" role="alert">${error}</p>` : ''}
 <button class="main">Log in</button>
@@ -50,9 +51,10 @@ const reply = (status, body, type = 'text/html') => new Response(body, {
   headers: { 'content-type': type + '; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex, nofollow' },
 });
 const carryOn = () => new Response(null, { headers: { 'x-middleware-next': '1' } });
-const home = (request, cookie) => new Response(null, {
+const START = path => ['/dashboard', '/dashboard/profile', '/dashboard/documents', '/admin', '/admin/entries', '/admin/settings'].find(p => p === path.replace(/\/$/, '')) || '/'; // the only places a login can lead to
+const goTo = (request, next, cookie) => new Response(null, {
   status: 303,
-  headers: { location: new URL('/', request.url).href, 'cache-control': 'no-store', ...(cookie && { 'set-cookie': cookie }) },
+  headers: { location: new URL(next, request.url).href, 'cache-control': 'no-store', ...(cookie && { 'set-cookie': cookie }) },
 });
 
 export default async function middleware(request) {
@@ -62,11 +64,12 @@ export default async function middleware(request) {
   if (OPEN.includes(path)) return carryOn();
 
   if (path === '/login' && request.method === 'POST') {
-    const given = await request.formData().then(f => String(f.get('password') || ''), () => '');
-    if (!given || !same(await sign('login', given), await sign('login', password))) return reply(401, page('Wrong password. Try again.'));
+    const form = await request.formData().catch(() => new FormData());
+    const given = String(form.get('password') || ''), next = START(String(form.get('next') || ''));
+    if (!given || !same(await sign('login', given), await sign('login', password))) return reply(401, page('Wrong password. Try again.', next));
     const until = Date.now() + DAYS * 864e5;
-    return home(request, `${COOKIE}=${until}.${await sign('session:' + until, password)}; Path=/; Max-Age=${DAYS * 86400}; HttpOnly; Secure; SameSite=Lax`);
+    return goTo(request, next, `${COOKIE}=${until}.${await sign('session:' + until, password)}; Path=/; Max-Age=${DAYS * 86400}; HttpOnly; Secure; SameSite=Lax`);
   }
-  if (await signedIn(request, password)) return path === '/login' ? home(request) : carryOn();
-  return reply(401, page(''));
+  if (await signedIn(request, password)) return path === '/login' ? goTo(request, '/') : carryOn();
+  return reply(401, page('', START(path)));
 }

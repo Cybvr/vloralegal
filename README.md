@@ -1,17 +1,22 @@
 # Vlora Legal visa and permit checklist
 
-A client answers a few questions, gets a document list and sends the answers to the law firm on WhatsApp. Staff track each client's documents and send reminders.
+A client answers a few questions and gets a dashboard with their document checklist. Staff track each client's documents and send reminders on WhatsApp.
 
 ## Run it
 
-    python3 -m http.server 8000
+    node dev.mjs
 
-Open http://localhost:8000. There is nothing to install or build. Any static host works, such as Vercel or GitHub Pages.
+Put `SITE_PASSWORD="your password"` in a file called `.env.local` (Git ignores it), then open http://localhost:8000. There is nothing to install or build. The site is hosted on Vercel: `vercel.json` serves `/admin` and `middleware.js` handles the login.
 
 ## Pages
 
 - `/` is the visa checklist.
-- `/#firm` is the staff client list. Save the firm's WhatsApp number there. It applies to that browser only.
+- `/dashboard` is the client's checklist and progress, shown after the form.
+- `/dashboard/profile` is where clients edit their details.
+- `/dashboard/documents` is where clients upload documents.
+- `/admin` is the admin home, with an overview of entries.
+- `/admin/entries` lists every entry.
+- `/admin/settings` sets the firm's WhatsApp number. Entries and settings are saved in that browser only.
 
 ## Password
 
@@ -29,8 +34,8 @@ On Vercel the whole site sits behind a login page (`middleware.js`). Set `SITE_P
 ## Limits
 
 - The client list is saved in one browser and is not shared between devices.
-- `/#firm` has no login. Add sign-in before connecting a shared database.
-- There are no document uploads.
+- `/admin` uses the same password as the rest of the site. Give staff their own login before connecting a shared database.
+- Uploaded documents stay in the client's own browser. They are not sent to the law firm.
 - WhatsApp messages open ready to send. Nothing is sent automatically.
 
 ## Document lists
