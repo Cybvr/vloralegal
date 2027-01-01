@@ -1,4 +1,4 @@
-# Vlora Legal client intake
+# Vlora Legal visa and permit checklist
 
 A client answers a few questions, gets a document list and sends the answers to the law firm on WhatsApp. Staff track each client's documents and send reminders.
 
@@ -10,15 +10,21 @@ Open http://localhost:8000. There is nothing to install or build. Any static hos
 
 ## Pages
 
-- `/` is the client form.
+- `/` is the visa checklist.
 - `/#firm` is the staff client list. Save the firm's WhatsApp number there. It applies to that browser only.
 
+## Password
+
+On Vercel the whole site sits behind a login page (`middleware.js`). Set `SITE_PASSWORD` in the Vercel project settings, then redeploy. A login lasts 30 days. Changing the password signs everyone out. Without `SITE_PASSWORD` the site stays closed. To make the site public, delete `middleware.js` and redeploy. Other hosts and local previews do not ask for a password.
+
 ## Files
+
 
 - `index.html`: header, footer and page frame
 - `styles.css`: colors, fonts and layout
 - `app.js`: questions, document lists, client list and WhatsApp messages
 - `store.js`: saving
+- `middleware.js`: login page and password check on Vercel
 
 ## Limits
 
