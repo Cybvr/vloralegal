@@ -11,8 +11,9 @@ button,.btn{font:600 16px/1.2 Roboto,system-ui,sans-serif;min-height:48px;paddin
 header,.foot{background:var(--dark);color:#fff}header a,.foot a{color:#fff}
 .wrap{max-width:1040px;margin:auto;padding-inline:max(5vw,16px)}
 .top{display:flex;align-items:center;justify-content:space-between;padding-block:12px}.top img{width:92px;height:auto;display:block}
-header summary{list-style:none;cursor:pointer;min-height:48px;padding:12px 18px;border:1px solid #8f8374;border-radius:5px;font-weight:500}
-header summary::-webkit-details-marker{display:none}header details[open] summary{background:#f8f5ee;color:#211d1a}
+header summary{list-style:none;cursor:pointer;width:48px;height:48px;display:grid;align-content:center;justify-items:end;gap:9px}header summary i{width:30px;height:2px;background:#fff;transition:transform .2s}
+header details[open] summary i:first-child{transform:translateY(5.5px) rotate(45deg)}header details[open] summary i:last-child{transform:translateY(-5.5px) rotate(-45deg)}
+header summary::-webkit-details-marker{display:none}
 header{position:relative}.menu{position:absolute;top:100%;left:0;right:0;z-index:5;background:#211d1a;padding-block:8px 24px}
 .menu .wrap>a{display:block;padding:14px 0;border-bottom:1px solid #4d453d;text-decoration:none;font-size:18px}
 .menu p{margin-top:16px;color:#d8cfc2}.langs{display:flex;flex-wrap:wrap;gap:4px 20px}.langs a{padding:12px 0}
@@ -27,6 +28,10 @@ main{max-width:720px;margin:auto;padding:24px max(5vw,16px) 64px}
 label{display:grid;gap:6px;font-weight:600}
 input,select,textarea{font:16px/1.4 Roboto,system-ui,sans-serif;width:100%;min-height:48px;padding:11px 12px;border:1.5px solid var(--line);border-radius:5px;background:var(--bg);color:var(--ink)}
 textarea{min-height:130px}
+.field{display:grid;gap:6px}.phone{display:grid;grid-template-columns:112px 1fr;gap:8px}
+.code{position:relative;display:flex;align-items:center;justify-content:space-between;padding:0 12px;border:1.5px solid var(--line);border-radius:5px;white-space:nowrap}
+.code::after{content:'';width:7px;height:7px;border:solid var(--ink);border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)}
+.code select{position:absolute;inset:0;height:100%;opacity:0;cursor:pointer}.code:focus-within{outline:3px solid var(--link);outline-offset:3px}
 .tick{display:grid;grid-template-columns:26px 1fr;gap:12px;align-items:start;font-weight:400;padding:12px 0;cursor:pointer}
 .tick input{width:24px;min-height:24px;height:24px;margin:0;accent-color:var(--red)}
 ul{list-style:none;margin:0;padding:0}li{border-top:1px solid var(--soft)}
