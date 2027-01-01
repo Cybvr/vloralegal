@@ -32,10 +32,16 @@ const page = error => `<!DOCTYPE html>
 <header><div class="wrap top"><img src="/logo.png" width="480" height="441" alt="Vlora legal advice and real estate"><a class="back" href="https://vloralegaladvice.com/">Back to Main Site</a></div></header>
 <main><form class="stack" method="post" action="/login">
 <h1>Log in</h1>
-<label for="password">Password<input id="password" name="password" type="password" autocomplete="current-password" required autofocus${error ? ' aria-describedby="error"' : ''}></label>
+<div class="field"><label for="password">Password</label><div class="secret"><input id="password" name="password" type="password" autocomplete="current-password" required autofocus${error ? ' aria-describedby="error"' : ''}><button type="button" class="eye" id="eye" aria-label="Show password" aria-pressed="false"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M4 4l16 16"/></svg></button></div></div>
 ${error ? `<p class="err" id="error" role="alert">${error}</p>` : ''}
 <button class="main">Log in</button>
 </form></main>
+<script>
+const box = document.getElementById('password'), eye = document.getElementById('eye');
+const show = on => { box.type = on ? 'text' : 'password'; eye.setAttribute('aria-pressed', on); };
+eye.addEventListener('click', () => { show(box.type === 'password'); box.focus(); });
+box.form.addEventListener('submit', () => show(false)); // so browsers don't save it as plain text
+</script>
 </body>
 </html>`;
 

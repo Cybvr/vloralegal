@@ -171,5 +171,8 @@ ul{list-style:none;margin:0;padding:0}li{border-top:1px solid var(--muted)}
   #staff { margin-left: 0 }
 }
 .login main{max-width:420px;padding:48px 16px 64px}
+.secret{position:relative}.secret input{padding-right:52px}.secret input::-ms-reveal{display:none}
+.eye{position:absolute;top:0;right:0;width:48px;height:100%;padding:0;border:0;background:none;color:var(--muted-foreground)}
+.eye:hover{color:var(--foreground)}.eye[aria-pressed=false] .slash{display:none}
 #toast{position:fixed;left:16px;right:16px;bottom:16px;max-width:420px;margin:auto;background:var(--foreground);color:var(--background);padding:14px 18px;border-radius:var(--radius);font-weight:600}
 #toast:empty{display:none}
