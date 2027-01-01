@@ -5,7 +5,7 @@ import { Readable } from 'node:stream';
 import { parseEnv } from 'node:util';
 const src = await readFile(new URL('middleware.js', import.meta.url));
 const { default: middleware } = await import('data:text/javascript;base64,' + src.toString('base64'));
-const FILES = { '/': ['index.html', 'text/html'], '/dashboard': ['index.html', 'text/html'], '/dashboard/profile': ['index.html', 'text/html'], '/dashboard/documents': ['index.html', 'text/html'], '/admin': ['index.html', 'text/html'], '/admin/': ['index.html', 'text/html'], '/admin/entries': ['index.html', 'text/html'], '/admin/settings': ['index.html', 'text/html'], '/index.html': ['index.html', 'text/html'], '/app.js': ['app.js', 'text/javascript'], '/store.js': ['store.js', 'text/javascript'], '/styles.css': ['styles.css', 'text/css'], '/logo.png': ['logo.png', 'image/png'] };
+const FILES = { '/': ['index.html', 'text/html'], '/dashboard': ['index.html', 'text/html'], '/dashboard/properties': ['index.html', 'text/html'], '/dashboard/profile': ['index.html', 'text/html'], '/dashboard/documents': ['index.html', 'text/html'], '/admin': ['index.html', 'text/html'], '/admin/': ['index.html', 'text/html'], '/admin/entries': ['index.html', 'text/html'], '/admin/settings': ['index.html', 'text/html'], '/index.html': ['index.html', 'text/html'], '/app.js': ['app.js', 'text/javascript'], '/store.js': ['store.js', 'text/javascript'], '/styles.css': ['styles.css', 'text/css'], '/logo.png': ['logo.png', 'image/png'] };
 createServer(async (req, res) => {
   try {
     // The password lives in .env.local, which Git ignores. Read each time, so edits apply straight away.

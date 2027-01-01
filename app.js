@@ -39,16 +39,37 @@ const STAGES=[
  ['Papers posted','After the acceptance email, post within 7 days: two photos, fee payment slip, passport copy and the signed form with photo.'],
  ['Decided','Record the result. Note the permit end date below so the renewal is not missed.']];
 const STATUS=['Missing','Received','Approved'];
-const FIELDS=[['Route','route'],['Name','name'],['WhatsApp','phone'],['Email','email'],['Nationality','nat'],['City in Albania','city'],['Planned move','when'],['Business type','form'],['Business name','biz'],['What it does','activity']];
-const blank=()=>({route:'',name:'',cc:'',num:'',phone:'',email:'',nat:'',city:'',when:'',form:'unsure',biz:'',activity:''});
+const FIELDS=[['Route','route'],['Name','name'],['WhatsApp','phone'],['Email','email'],['Nationality','nat'],['City in Albania','city'],['Planned move','when'],['Accommodation','housing'],['Budget (€)','budget'],['Minimum bedrooms','beds'],['Business type','form'],['Business name','biz'],['What it does','activity']];
+const blank=()=>({route:'',name:'',cc:'',num:'',phone:'',email:'',nat:'',city:'',when:'',housing:'',budget:'',beds:'',form:'unsure',biz:'',activity:''});
 let S={step:0,big:'',a:blank(),have:{},open:null,add:false,sure:false};
 let uploads={},moved=false,db=null,cases=null,firm='',dbErr='',pending=false,q=Promise.resolve();
 const view=()=>/^\/admin(\/(entries|settings))?\/?$/.test(location.pathname)?'firm':'client';
 const section=()=>location.pathname.split('/')[2]||'home';
 const digits=p=>String(p||'').replace(/\D/g,'').replace(/^00/,'');
 const wa=(p,t)=>'https://wa.me/'+digits(p)+'?text='+encodeURIComponent(t);
+// Keep the original document text as the key for saved checkmarks and uploads.
+const SOLE='Sole trader papers: your lawyer will confirm the list';
+const UNSURE='Business type: your lawyer will confirm it, then the list';
+const documentNames=new Map([
+ [COMMON[0],'Passport copy'],
+ [COMMON[1],'Passport photo'],
+ [COMMON[2],'Proof of accommodation'],
+ [EXTRA.nomad[0],'Employment contract'],
+ [EXTRA.nomad[1],'Proof of qualifications'],
+ [EXTRA.nomad[2],'Proof of salary deposits'],
+ [EXTRA.nomad[3],'Health insurance'],
+ [EXTRA.nomad[4],'Criminal record certificate (first application only)'],
+ [EXTRA.self[0],'Business registration certificate (QKB)'],
+ [EXTRA.investor[1],'Financial report'],
+ [COMPANY[1],'Applicant passport or ID'],
+ [COMPANY[2],'Founder and administrator passports or IDs'],
+ [COMPANY[3],'Authorisation letter (if applicable)'],
+ [SOLE,'Sole trader documents'],
+ [UNSURE,'Business documents']
+]);
+const documentName=d=>documentNames.get(d.t)??d.t;
 const list=a=>[...[...COMMON,...(EXTRA[a.route]||[])].map(t=>({t,g:PERMIT,s:0})),
- ...(a.route==='nomad'?[]:a.form==='company'?COMPANY.map(t=>({t,g:BIZ,s:0})):[{t:a.form==='sole'?'Sole trader papers: your lawyer will confirm the list':'Business type: your lawyer will confirm it, then the list',g:BIZ,s:0}])];
+ ...(a.route==='nomad'?[]:a.form==='company'?COMPANY.map(t=>({t,g:BIZ,s:0})):[{t:a.form==='sole'?SOLE:UNSURE,g:BIZ,s:0}])];
 const val=(k,a)=>k==='route'?ROUTES[a.route]:k==='form'?(a.route==='nomad'?'':FORMS[a.form]):k==='when'&&ISO.test(a.when||'')?longDate(a.when):a[k];
 const summary=()=>'New visa and permit enquiry\n'+FIELDS.map(([l,k])=>[l,String(val(k,S.a)||'').replace(/\s+/g,' ').trim()]).filter(x=>x[1]).map(x=>x.join(': ')).join('\n')+'\nAlready have: '+list(S.a).filter(d=>S.have[d.g+d.t]).length+' of '+list(S.a).length+' documents';
 let tt;const toast=t=>{$('toast').textContent=t;clearTimeout(tt);tt=setTimeout(()=>$('toast').textContent='',3500)};
@@ -59,6 +80,7 @@ const pick=(k,l,o,x='')=>`<label for="f-${k}">${l}<select id="f-${k}" data-k="${
 const groups=(docs,row)=>[PERMIT,BIZ,'Added by lawyer'].map(g=>{const d=docs.map((x,i)=>({...x,i})).filter(x=>x.g===g);return d.length?`<section><h3>${g}</h3><ul>${d.map(row).join('')}</ul></section>`:''}).join('');
 
 const FLD={
+ housing:a=>housingFields(a),
  name:a=>inp('name','Full name, as in your passport','required maxlength="120" autocomplete="name"'),
  phone:a=>`<div class="field"><label for="f-num">Phone number</label><div class="phone"><span class="code"><span id="code">${code(a.cc)}</span><select id="f-cc" data-k="cc" aria-label="Country code" required><option value="">Choose a country</option>${PLACES.map(c=>`<option value="${c.id}"${c.id===a.cc?' selected':''}>${esc(c.name)} +${c.dial}</option>`).join('')}</select></span><input id="f-num" data-k="num" value="${esc(a.num)}" required type="tel" autocomplete="tel" maxlength="30"></div></div>`,
  email:a=>inp('email','Email','type="email" autocomplete="email" maxlength="120"'),
@@ -69,17 +91,105 @@ const FLD={
  activity:a=>inp('activity',a.route==='nomad'?'What is your job?':'What will the business do?','required maxlength="250"'),
  form:a=>`<label for="f-form">Business type<select id="f-form" data-k="form">${Object.entries(FORMS).map(([k,v])=>`<option value="${k}"${a.form===k?' selected':''}>${v}</option>`).join('')}</select></label>`,
  route:a=>`<label for="f-route">Permit<select id="f-route" data-k="route">${Object.entries(ROUTES).map(([k,v])=>`<option value="${k}"${a.route===k?' selected':''}>${v}</option>`).join('')}</select></label>`};
+const housingOptions=['I have accommodation','Looking to rent','Looking to buy','Still deciding'];
+const seeking=a=>housingOptions.slice(1,3).includes(a.housing);
+const renting=a=>a.housing===housingOptions[1];
+const housingFields=a=>pick('housing','Have you arranged accommodation in Albania?',housingOptions)+
+ (seeking(a)?`<div class="row">${inp('budget',renting(a)?'Monthly budget (€)':'Purchase budget (€)','type="number" min="1" max="999999999"')}${pick('beds','Minimum bedrooms',['1','2','3','4','5'])}</div>`:'');
+const findHome=d=>d.t===COMMON[2]&&S.a.housing!==housingOptions[0]&&!S.have[d.g+d.t]?
+ ' <a class="find-home" href="/dashboard/properties">Find a property →</a>':'';
+const propertySite='https://vloralegaladvice.com';
+const catalog=new Map();
+let loading=false,failed=false,loaded=false,filter='Matches',limit=6;
+const currentClient=()=>cases?.find(c=>c.id===S.eid);
+const preferences=()=>view()==='firm'?cur():S.a;
+const propertyRecord=()=>view()==='firm'?cur():currentClient();
+const normalizeCity=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/vlore/g,'vlora');
+function matches(p,a){
+ if(seeking(a)){
+  if(p.status.slug!==(renting(a)?'for-rent':'for-sale'))return false;
+  if(a.budget&&(!p.price_eur||+p.price_eur>+a.budget))return false;
+  if(a.beds&&!(p.bedrooms>=+a.beds))return false;
+ }
+ return !a.city||a.city===CITIES[0]||a.city==='Another place'||normalizeCity((p.area?.label||'')+' '+(p.address||'')).includes(normalizeCity(a.city));
+}
+function shortlistReady(){
+ const record=currentClient();
+ if(view()==='firm'||!record)return false;
+ const pinned=[...(record.saved||[]),...(record.recommended||[])];
+ return pinned.every(id=>catalog.has(id))&&[...catalog.values()].filter(p=>matches(p,S.a)).length>=4;
+}
+async function loadCatalog(){
+ if(loading||loaded)return;
+ loading=true;failed=false;
+ const page=async n=>{
+  const r=await fetch(propertySite+'/wp-json/vlora/v1/properties?per_page=24&page='+n,{referrerPolicy:'no-referrer',signal:AbortSignal.timeout(15000)});
+  if(!r.ok)throw Error();
+  const data=await r.json();
+  return data;
+ };
+ const add=data=>{
+  for(const p of data.properties){
+   if(!Number.isInteger(p.id)||!p.url?.startsWith(propertySite+'/property/')||!['for-rent','for-sale'].includes(p.status?.slug))continue;
+   if(['land','commercial','industrial','store'].includes(p.type?.slug))continue;
+   catalog.set(String(p.id),p);
+  }
+ };
+ try{
+  const first=await page(1);
+  catalog.clear();add(first);refreshListings();
+  for(let n=2;n<=first.pagination.pages;n+=3){
+   if(shortlistReady())return;
+   const batch=await Promise.allSettled([n,n+1,n+2].filter(i=>i<=first.pagination.pages).map(page));
+   for(const result of batch)if(result.status==='fulfilled')add(result.value);else failed=true;
+   refreshListings();
+  }
+  loaded=!failed;
+ }catch{failed=true}finally{loading=false;refreshListings()}
+}
+function housingPanel(a,staff=false){
+ const c=propertyRecord(),status=c?.housingStatus||'';
+ return `<section class="stack housing">
+ ${staff?`<h3>Properties</h3><label>Property status<select id="housing-status">${['','Searching','Viewing scheduled','Offer made','Accommodation arranged'].map(s=>`<option value="${s}"${s===status?' selected':''}>${s||'Choose'}</option>`).join('')}</select></label>`:
+ `<div class="box"><strong>${esc([a.housing,a.city,seeking(a)&&a.budget?(renting(a)?'Up to €'+a.budget+'/month':'Up to €'+a.budget):'',seeking(a)&&a.beds?a.beds+'+ bedrooms':''].filter(Boolean).join(' · ')||'Housing preferences')}</strong>
+ ${status?`<span>${esc(status)}</span>`:''}<a href="/dashboard/profile">Edit preferences</a></div>`}
+ <div id="listings">Loading properties…</div>
+ <a target="_blank" rel="noopener" href="${propertySite}/properties/">Browse all properties on Vlora Legal ↗</a></section>`;
+}
+function refreshListings(){
+ const el=$('listings');if(!el)return;
+ const c=propertyRecord(),staff=view()==='firm',saved=c?.saved||[],recommended=c?.recommended||[];
+ const selected=staff?recommended:saved;
+ const ids=filter==='Saved'?saved:filter==='Recommended'?recommended:null;
+ const results=[...catalog.values()].filter(p=>ids?ids.includes(String(p.id)):(staff&&filter==='All')||matches(p,preferences()));
+ const items=!staff&&filter==='Matches'?results.slice(0,4):results;
+ const focus=el.contains(document.activeElement)?document.activeElement.id:'';
+ el.innerHTML=`<div class="filters">${['Matches',...(staff?['All']:[]),'Saved','Recommended'].map(k=>`<button type="button" class="small" id="filter-${k}" data-act="filter" data-v="${k}" aria-pressed="${filter===k}">${k}${k==='Saved'?' ('+saved.length+')':k==='Recommended'?' ('+recommended.length+')':''}</button>`).join('')}</div>
+ ${failed?'<p>Some listings could not load. <button class="plain" data-act="retry">Retry</button></p>':''}
+ ${!items.length?`<p role="status">${loading?'Loading properties…':filter==='Saved'?'No saved properties available.':filter==='Recommended'?'No recommendations available.':'No matching properties. Try changing your preferences.'}</p>`:''}
+ <div class="property-grid">${items.slice(0,limit).map(p=>{
+ const id=String(p.id),on=selected.includes(id),title=esc(p.title);
+ const message=staff?'Hi '+c.name+', here is a property we recommend. '+p.url:'Hello, I’m interested in '+p.property_id+'. Is it available? '+p.url;
+ return `<article class="property">
+ <a target="_blank" rel="noopener" href="${esc(p.url)}">${p.cover?.url?.startsWith(propertySite+'/')?`<img src="${esc(p.cover.url)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:''}<span>${esc(p.status.label)}</span><h3>${title}</h3></a>
+ <p>${esc(p.address||p.area?.label)}${p.bedrooms?' · '+Number(p.bedrooms)+' bed':''}</p><strong>${esc(p.price?.display||'Price on request')}</strong>
+ <div class="acts"><button id="property-${id}" class="small" data-act="property" data-v="${id}" aria-pressed="${on}" ${c?'':'disabled'}>${staff?(on?'Recommended':'Recommend'):(on?'Saved':'Save')}</button>
+ <a class="small btn main" target="_blank" rel="noopener" href="${esc(wa(staff?c.phone:firm||'355695149265',message))}">${staff?'Share':'Enquire'} on WhatsApp</a></div></article>`;
+ }).join('')}</div>
+ ${items.length>limit?'<button type="button" data-act="more">Show more</button>':''}`;
+ if(focus)$(focus)?.focus({preventScroll:true});
+}
 const tabs=(label,items)=>`<nav class="tabs" aria-label="${label}">${items.map(([k,h,t])=>`<a href="${h}"${section()===k?' aria-current="page"':''}>${t}</a>`).join('')}</nav>`;
-const clientNav=()=>tabs('Dashboard',[['home','/dashboard','Home'],['profile','/dashboard/profile','My Profile'],['documents','/dashboard/documents','Documents']]);
+const clientNav=()=>tabs('Dashboard',[['home','/dashboard','Overview'],['documents','/dashboard/documents','Documents'],['properties','/dashboard/properties','Properties'],['profile','/dashboard/profile','Profile']]);
 const size=n=>n<1048576?Math.max(1,Math.round(n/1024))+' KB':(n/1048576).toFixed(1)+' MB';
 function profile(){
- const a=S.a,keys=['route','name','phone','email','nat','city','when',...(a.route==='nomad'?[]:['form']),'biz','activity'];
+ const a=S.a,keys=['route','name','phone','email','nat','city','when','housing',...(a.route==='nomad'?[]:['form']),'biz','activity'];
  return clientNav()+`<form class="stack">${keys.map(k=>FLD[k](a)).join('')}<button class="main">Save</button></form>`;
 }
 function documents(){
  const a=S.a;
  return clientNav()+`<div class="stack"><p class="mute">PDF, JPG or PNG, up to 10 MB each. Files are saved in this browser only and are not sent to your lawyer.</p>
- <ul class="rows">${list(a).map((d,i)=>{const k=d.g+d.t,f=uploads[k];return `<li class="item"><span>${esc(d.t)}${f?`<small>${esc(f.name)}, ${size(f.size)}</small>`:''}</span><span class="acts">${f?`<button type="button" class="small" data-act="viewf" data-v="${esc(k)}" aria-label="View ${esc(d.t)}">View</button><button type="button" class="small" data-act="delf" data-v="${esc(k)}" aria-label="Remove ${esc(d.t)}">Remove</button>`:`<label class="btn small up">Upload<input type="file" id="u${i}" data-up="${esc(k)}" accept=".pdf,.jpg,.jpeg,.png" aria-label="Upload ${esc(d.t)}"></label>`}</span></li>`}).join('')}</ul></div>`;
+ <ul class="rows">${list(a).map((d,i)=>{const k=d.g+d.t,f=uploads[k];return `<li class="item"><span>${esc(documentName(d))}${findHome(d)}${f?`<small>${esc(f.name)}, ${size(f.size)}</small>`:''}</span><span class="acts">${f?`<button type="button" class="small" data-act="viewf" data-v="${esc(k)}" aria-label="View ${esc(documentName(d))}">View</button><button type="button" class="small" data-act="delf" data-v="${esc(k)}" aria-label="Remove ${esc(documentName(d))}">Remove</button>`:`<label class="btn small up">Upload<input type="file" id="u${i}" data-up="${esc(k)}" accept=".pdf,.jpg,.jpeg,.png" aria-label="Upload ${esc(documentName(d))}"></label>`}</span></li>`}).join('')}</ul></div>`;
 }
 function client(){
  const a=S.a,bar=`<div class="bar" role="img" aria-label="Step ${S.step+1} of 3"><i style="width:${(S.step+1)/3*100}%"></i></div>`;
@@ -98,6 +208,7 @@ function client(){
  ${FLD.nat(a)}
  ${FLD.city(a)}
  ${FLD.when(a)}
+ ${housingFields(a)}
  <p class="mute">Don't enter your passport number here.</p>
  <div class="row">${back}<button class="main">Next</button></div></form>`;
  if(S.step===2)return `<form class="stack">${bar}<h2>${a.route==='nomad'?'About your work':'About your business'}</h2>
@@ -106,6 +217,7 @@ function client(){
  ${FLD.activity(a)}
  <div class="row">${back}<button class="main">Show my documents</button></div></form>`;
  if(section()==='profile')return profile();
+ if(section()==='properties')return clientNav()+housingPanel(a);
  if(section()==='documents')return documents();
  const docs=list(a),ready=docs.filter(d=>S.have[d.g+d.t]).length;
  // The last two steps follow the stage the law firm sets in Admin.
@@ -113,7 +225,7 @@ function client(){
  const steps=[
  ['Your details',true,`<p>Check your contact details, move date and ${a.route==='nomad'?'work':'business'} information. Use “Edit details” below to make changes.</p><dl class="details">${FIELDS.filter(([,k])=>val(k,a)).map(([l,k])=>`<div><dt>${{route:'Permit',phone:'Phone number',when:'Move date',...(a.route==='nomad'?{biz:'Employer',activity:'Job description'}:{activity:'Business description'})}[k]||l}</dt><dd>${esc(val(k,a))}</dd></div>`).join('')}</dl><p><a href="/dashboard/profile">Edit details</a></p>`],
  ['Your documents',ready===docs.length,`<p>${ready} of ${docs.length} ready. Tick each document when you have it, or upload it in <a href="/dashboard/documents">Documents</a>.</p>
- <ul>${docs.map((d,i)=>`<li><label class="tick" for="h${i}"><input type="checkbox" id="h${i}" data-have="${esc(d.g+d.t)}"${S.have[d.g+d.t]?' checked':''}><span>${esc(d.t)}</span></label></li>`).join('')}</ul>
+ <ul>${docs.map((d,i)=>`<li><label class="tick" for="h${i}"><input type="checkbox" id="h${i}" data-have="${esc(d.g+d.t)}"${S.have[d.g+d.t]?' checked':''}><span>${esc(documentName(d))}</span></label>${findHome(d)}</li>`).join('')}</ul>
  <p class="mute">Based on the official <a href="https://e-albania.al/assets/services/DPPSH/15146_LU_Documets.pdf">e-Albania permit list</a>${a.route!=='nomad'&&a.form==='company'?' and the <a href="https://qkb.gov.al/?p=12920">QKB company list</a>':''}, checked 1 January 2027. Papers from abroad may need a certified Albanian translation.</p>`],
  ['Lawyer review',stage>=3,'<p>Your lawyer checks everything and sends your application.</p>'],
  ['Decision',stage>=5,'<p>The authorities decide on your application.</p>']];
@@ -145,18 +257,19 @@ function firmView(){
  </div>`;
  const st=STAGES[c.stage]||STAGES[0],miss=(c.docs||[]).filter(d=>!d.s);
  let due='';if(/^\d{4}-\d\d-\d\d$/.test(c.filed||'')){const [y,m,d]=c.filed.split('-').map(Number);due=new Date(y,m-1,d+84).toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'})}
- const msg=`Hello ${c.name}, for your ${(ROUTES[c.route]||'').toLowerCase()} case in Albania we still need:\n\n${miss.map(d=>'- '+d.t).join('\n')}\n\nPlease reply here if you have a question.`;
+ const msg=`Hello ${c.name}, for your ${(ROUTES[c.route]||'').toLowerCase()} case in Albania we still need:\n\n${miss.map(d=>'- '+documentName(d)).join('\n')}\n\nPlease reply here if you have a question.`;
  return `<div class="stack"><div><button type="button" class="plain" data-act="close">All entries</button></div><div><h2>${esc(c.name)}</h2><p class="mute">${FIELDS.filter(([,k])=>k!=='name'&&val(k,c)).map(([l,k])=>l+': '+esc(val(k,c))).join('<br>')}</p></div>
  <div class="box"><label for="stage">Stage<select id="stage">${STAGES.map((s,i)=>`<option value="${i}"${i===c.stage?' selected':''}>${s[0]}</option>`).join('')}</select></label><p>${st[1]}</p>
  ${c.stage>=3?`<label for="filed">Date sent online<input type="date" id="filed" value="${esc(c.filed)}"></label>${due?`<p>The official limit is 12 weeks, which ends on <b>${due}</b>.</p>`:''}`:''}</div>
  ${miss.length?`<a class="btn main" target="_blank" rel="noopener" href="${esc(wa(c.phone,msg))}">Remind on WhatsApp: ${miss.length} missing</a>`:'<p><b>Every document is in.</b></p>'}
- ${groups(c.docs||[],d=>`<li class="doc"><span>${esc(d.t)}</span><select aria-label="Status of ${esc(d.t)}" id="d${d.i}" data-doc="${d.i}">${STATUS.map((s,i)=>`<option value="${i}"${i===d.s?' selected':''}>${s}</option>`).join('')}</select></li>`)}
+ ${groups(c.docs||[],d=>`<li class="doc"><span>${esc(documentName(d))}</span><select aria-label="Status of ${esc(documentName(d))}" id="d${d.i}" data-doc="${d.i}">${STATUS.map((s,i)=>`<option value="${i}"${i===d.s?' selected':''}>${s}</option>`).join('')}</select></li>`)}
  <div class="box"><label for="newdoc">Add a document<input id="newdoc" maxlength="200"></label><button type="button" data-act="adddoc">Add to list</button></div>
+ ${housingPanel(c,true)}
  <label for="note">Notes<textarea id="note" maxlength="3000">${esc(c.note)}</textarea></label>
  <button type="button" data-act="del">${S.sure?'Tap again to delete for good':'Delete client'}</button></div>`;
 }
 // The form lives at / and the finished checklist at /dashboard.
-function draw(){const v=view();if(v==='client'){const to=S.step===3?'/dashboard':'/',there=S.step===3?/^\/dashboard(\/(profile|documents))?\/?$/.test(location.pathname):location.pathname==='/';if(!there)history[S.step===3&&moved?'pushState':'replaceState'](null,'',to)}moved=false;if(v==='firm')markStaff();$('staff').hidden=v==='firm'||!isStaff();$('back').href=v==='firm'?'/':'https://vloralegaladvice.com/';$('back').textContent=v==='firm'?'View Portal':'Back to Main Site';if(v==='firm'){$('head').textContent='Admin';$('sub').textContent='See and manage client entries.'}else{const d=S.step===3;$('head').textContent=d?{profile:'My Profile',documents:'Documents'}[section()]||'Dashboard':'Albania Visa & Permit Checklist';$('sub').textContent=d?ROUTES[S.a.route]+' permit':'Find the documents you need for your move and business setup.'}app.innerHTML=v==='firm'?adminNav()+firmView():client();pending=false;document.documentElement.classList.remove('wait')}
+function draw(){const v=view();if(v==='client'){const to=S.step===3?'/dashboard':'/',there=S.step===3?/^\/dashboard(\/(profile|documents|properties))?\/?$/.test(location.pathname):location.pathname==='/';if(!there)history[S.step===3&&moved?'pushState':'replaceState'](null,'',to)}moved=false;if(v==='firm')markStaff();$('staff').hidden=v==='firm'||!isStaff();$('back').href=v==='firm'?'/':'https://vloralegaladvice.com/';$('back').textContent=v==='firm'?'View Portal':'Back to Main Site';if(v==='firm'){$('head').textContent='Admin';$('sub').textContent='See and manage client entries.'}else{const d=S.step===3;$('head').textContent=d?{profile:'My Profile',documents:'Documents',properties:'Properties'}[section()]||'Dashboard':'Albania Visa & Permit Checklist';$('sub').textContent=d?ROUTES[S.a.route]+' permit':'Find the documents you need for your move and business setup.'}app.innerHTML=v==='firm'?adminNav()+firmView():client();if($('listings')){refreshListings();if(!failed&&!shortlistReady())loadCatalog()}pending=false;document.documentElement.classList.remove('wait')}
 const soft=()=>{const e=document.activeElement;if(app.contains(e)&&/INPUT|TEXTAREA|SELECT/.test(e.tagName))pending=true;else draw()};
 const go=()=>{draw();scrollTo(0,0)};
 const patch=(c,o)=>{Object.assign(c,o);return save(()=>db.doc('cases/'+c.id).update(o))};
@@ -180,6 +293,10 @@ app.addEventListener('submit',e=>{e.preventDefault();
 app.addEventListener('input',e=>{const t=e.target;if(t.dataset.k){S.a[t.dataset.k]=t.value;t.setCustomValidity('');if(t.id==='f-num'||t.id==='f-cc'){if(t.id==='f-num'&&e.inputType!=='insertText')fixPhone();$('code').textContent=code(S.a.cc);S.a.phone=fullPhone(S.a)}keep()}});
 app.addEventListener('change',e=>{const t=e.target,c=cur();
  if(t.id==='f-num')fixPhone();
+ else if(t.id==='f-housing'){
+  S.a.housing=t.value;S.a.budget='';S.a.beds='';keep();draw();$('f-housing').focus()
+ }
+ else if(c&&t.id==='housing-status')patch(c,{housingStatus:t.value});
  else if(t.id==='f-route'){S.big=S.a.route==='nomad'?'nomad':'business';keep();draw();$('f-route').focus()}
  else if(t.dataset.up)upload(t.dataset.up,t.files[0]);
  else if(t.dataset.have){S.at=1;S.have[t.dataset.have]=t.checked;keep();draw();$(t.id)?.focus()}
@@ -190,6 +307,16 @@ app.addEventListener('change',e=>{const t=e.target,c=cur();
 app.addEventListener('focusout',()=>setTimeout(()=>{if(pending)soft()},150));
 app.addEventListener('click',async e=>{const b=e.target.closest('[data-act]');if(!b)return;const v=b.dataset.v,c=cur();
  switch(b.dataset.act){
+ case'filter':filter=v;limit=6;refreshListings();break;
+ case'more':limit+=6;refreshListings();break;
+ case'retry':loadCatalog();break;
+ case'property':{
+  const record=propertyRecord();if(!record||!catalog.has(v))break;
+  const key=view()==='firm'?'recommended':'saved',ids=record[key]||[];
+  const next=ids.includes(v)?ids.filter(id=>id!==v):[...ids,v];
+  if(await patch(record,{[key]:next}))$(b.id)?.focus({preventScroll:true});
+  break;
+ }
  case'big':S.big=v;S.a.route=v==='nomad'?'nomad':(S.a.route==='nomad'?'':S.a.route);keep();draw();break;
  case'route':S.a.route=v;keep();draw();break;
  case'next':S.step=1;keep();go();break;
@@ -198,7 +325,7 @@ app.addEventListener('click',async e=>{const b=e.target.closest('[data-act]');if
  case'viewf':{const u=URL.createObjectURL(uploads[v].blob);open(u,'_blank','noopener');setTimeout(()=>URL.revokeObjectURL(u),60000);break}
  case'delf':if(confirm('Remove this file?'))try{await files.del(v);delete uploads[v];S.have[v]=false;keep();draw();toast('File removed')}catch{toast('Could not remove the file. Try again.')}break;
  case'firm':{const n=$('firm').value.trim();if(await save(()=>db.doc('settings/firm').set({phone:n}))){firm=n;toast('Number saved')}break}
- case'open':S.open=v;if(section()!=='entries')history.pushState(null,'','/admin/entries');S.sure=false;go();break;
+ case'open':filter='Matches';limit=6;S.open=v;if(section()!=='entries')history.pushState(null,'','/admin/entries');S.sure=false;go();break;
  case'close':S.open=null;S.sure=false;go();break;
  case'adddoc':{const t=$('newdoc').value.trim();if(t&&c){patch(c,{docs:[...c.docs,{t,g:'Added by lawyer',s:0}]});draw()}break}
  case'del':if(!S.sure){S.sure=true;b.textContent='Tap again to delete for good'}else if(c&&await save(()=>db.doc('cases/'+c.id).delete())){cases=cases.filter(x=>x.id!==c.id);S.open=null;S.sure=false;toast('Client deleted');go()}break;
@@ -209,7 +336,7 @@ document.addEventListener('click',e=>{const l=e.target.closest('a[href^="/admin"
  if(!l||e.button||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
  e.preventDefault();const tab=l.closest('.tabs');
  if(l.pathname!==location.pathname)history.pushState(null,'',l.pathname);
- S.open=null;S.sure=false;S.at=null;go();if(tab)app.querySelector('.tabs [aria-current]')?.focus()});
+ filter='Matches';limit=6;S.open=null;S.sure=false;S.at=null;go();if(tab)app.querySelector('.tabs [aria-current]')?.focus()});
 
 async function connect(){
  const slow=setTimeout(()=>{if(!cases){dbErr='The client list did not load. Reload the page to try again.';if(view()==='firm')soft()}},10000);

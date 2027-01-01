@@ -51,7 +51,7 @@ const reply = (status, body, type = 'text/html') => new Response(body, {
   headers: { 'content-type': type + '; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex, nofollow' },
 });
 const carryOn = () => new Response(null, { headers: { 'x-middleware-next': '1' } });
-const START = path => ['/dashboard', '/dashboard/profile', '/dashboard/documents', '/admin', '/admin/entries', '/admin/settings'].find(p => p === path.replace(/\/$/, '')) || '/'; // the only places a login can lead to
+const START = path => ['/dashboard', '/dashboard/profile', '/dashboard/properties', '/dashboard/documents', '/admin', '/admin/entries', '/admin/settings'].find(p => p === path.replace(/\/$/, '')) || '/'; // the only places a login can lead to
 const goTo = (request, next, cookie) => new Response(null, {
   status: 303,
   headers: { location: new URL(next, request.url).href, 'cache-control': 'no-store', ...(cookie && { 'set-cookie': cookie }) },
