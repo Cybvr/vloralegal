@@ -36,7 +36,12 @@ const page = (error, next) => `<!DOCTYPE html>
 <div class="field"><label for="password">Password</label><div class="secret"><input id="password" name="password" type="password" autocomplete="current-password" required autofocus${error ? ' aria-describedby="error"' : ''}><button type="button" class="eye" id="eye" aria-label="Show password" aria-pressed="false"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M4 4l16 16"/></svg></button></div></div>
 ${error ? `<p class="err" id="error" role="alert">${error}</p>` : ''}
 <button class="main">Log in</button>
-</form></main>
+</form>
+<section class="privacy-box stack"><small>Account security preview</small>
+<details><summary>Forgot password?</summary><p>Enter your email address to request a password reset.</p>
+<label>Email address<input type="email" disabled placeholder="name@example.com"></label><p class="mute">Preview only. No reset email will be sent.</p></details>
+<details><summary>Two-factor authentication</summary><p>Add an extra layer of security to your account.</p>
+<label>Authenticator code<input disabled placeholder="000 000"></label><p class="mute">Preview only. Two-factor authentication is inactive.</p></details></section></main>
 <script>
 const box = document.getElementById('password'), eye = document.getElementById('eye');
 const show = on => { box.type = on ? 'text' : 'password'; eye.setAttribute('aria-pressed', on); };
@@ -51,7 +56,7 @@ const reply = (status, body, type = 'text/html') => new Response(body, {
   headers: { 'content-type': type + '; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex, nofollow' },
 });
 const carryOn = () => new Response(null, { headers: { 'x-middleware-next': '1' } });
-const START = path => ['/dashboard', '/dashboard/profile', '/dashboard/properties', '/dashboard/documents', '/admin', '/admin/entries', '/admin/settings'].find(p => p === path.replace(/\/$/, '')) || '/'; // the only places a login can lead to
+const START = path => ["/privacy","/terms","/cookies","/security","/requests",'/dashboard', '/dashboard/profile', '/dashboard/settings', '/dashboard/properties', '/dashboard/documents', '/admin', '/admin/entries', '/admin/settings'].find(p => p === path.replace(/\/$/, '')) || '/'; // the only places a login can lead to
 const goTo = (request, next, cookie) => new Response(null, {
   status: 303,
   headers: { location: new URL(next, request.url).href, 'cache-control': 'no-store', ...(cookie && { 'set-cookie': cookie }) },

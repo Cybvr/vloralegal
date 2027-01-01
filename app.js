@@ -91,6 +91,14 @@ const FLD={
  activity:a=>inp('activity',a.route==='nomad'?'What is your job?':'What will the business do?','required maxlength="250"'),
  form:a=>`<label for="f-form">Business type<select id="f-form" data-k="form">${Object.entries(FORMS).map(([k,v])=>`<option value="${k}"${a.form===k?' selected':''}>${v}</option>`).join('')}</select></label>`,
  route:a=>`<label for="f-route">Permit<select id="f-route" data-k="route">${Object.entries(ROUTES).map(([k,v])=>`<option value="${k}"${a.route===k?' selected':''}>${v}</option>`).join('')}</select></label>`};
+function sharePreference(settings=false){
+ const description=settings
+  ? '<span>Real estate enquiries<small id="sharing-note">Allow Vlora’s real estate team to receive my contact details and housing preferences.</small></span>'
+  : '<span>I agree to share my contact details and housing preferences with Vlora’s real estate team. (Optional)</span>';
+ const input=`<input type="checkbox" id="share-home" ${settings?'role="switch" aria-describedby="sharing-note"':''} ${S.a.shareHome?'checked':''}>`;
+ return `<label class="${settings?'setting':'tick housing-consent'}" for="share-home">${settings?description+input:input+description}</label>`;
+}
+
 const housingOptions=['I have accommodation','Looking to rent','Looking to buy','Still deciding'];
 const seeking=a=>housingOptions.slice(1,3).includes(a.housing);
 const renting=a=>a.housing===housingOptions[1];
@@ -151,7 +159,7 @@ function housingPanel(a,staff=false){
  const c=propertyRecord(),status=c?.housingStatus||'';
  return `<section class="stack housing">
  ${staff?`<h3>Properties</h3><label>Property status<select id="housing-status">${['','Searching','Viewing scheduled','Offer made','Accommodation arranged'].map(s=>`<option value="${s}"${s===status?' selected':''}>${s||'Choose'}</option>`).join('')}</select></label>`:
- `<div class="box"><strong>${esc([a.housing,a.city,seeking(a)&&a.budget?(renting(a)?'Up to €'+a.budget+'/month':'Up to €'+a.budget):'',seeking(a)&&a.beds?a.beds+'+ bedrooms':''].filter(Boolean).join(' · ')||'Housing preferences')}</strong>
+ `<div class="search-summary"><strong>${esc([a.housing,a.city,seeking(a)&&a.budget?(renting(a)?'Up to €'+a.budget+'/month':'Up to €'+a.budget):'',seeking(a)&&a.beds?a.beds+'+ bedrooms':''].filter(Boolean).join(' · ')||'Housing preferences')}</strong>
  ${status?`<span>${esc(status)}</span>`:''}<a href="/dashboard/profile">Edit preferences</a></div>`}
  <div id="listings">Loading properties…</div>
  <a target="_blank" rel="noopener" href="${propertySite}/properties/">Browse all properties on Vlora Legal ↗</a></section>`;
@@ -180,11 +188,17 @@ function refreshListings(){
  if(focus)$(focus)?.focus({preventScroll:true});
 }
 const tabs=(label,items)=>`<nav class="tabs" aria-label="${label}">${items.map(([k,h,t])=>`<a href="${h}"${section()===k?' aria-current="page"':''}>${t}</a>`).join('')}</nav>`;
-const clientNav=()=>tabs('Dashboard',[['home','/dashboard','Overview'],['documents','/dashboard/documents','Documents'],['properties','/dashboard/properties','Properties'],['profile','/dashboard/profile','Profile']]);
+const clientNav=()=>tabs('Dashboard',[['home','/dashboard','Overview'],['documents','/dashboard/documents','Documents'],['properties','/dashboard/properties','Properties'],['profile','/dashboard/profile','Profile'],['settings','/dashboard/settings','Settings']]);
 const size=n=>n<1048576?Math.max(1,Math.round(n/1024))+' KB':(n/1048576).toFixed(1)+' MB';
 function profile(){
  const a=S.a,keys=['route','name','phone','email','nat','city','when','housing',...(a.route==='nomad'?[]:['form']),'biz','activity'];
  return clientNav()+`<form class="stack">${keys.map(k=>FLD[k](a)).join('')}<button class="main">Save</button></form>`;
+}
+function clientSettings(){
+ return clientNav()+`<section class="preferences" aria-label="Privacy and security">
+ ${sharePreference(true)}
+ <section class="settings-info"><h3>Data requests</h3>${$('page-requests').innerHTML}</section>
+ </section>`;
 }
 function documents(){
  const a=S.a;
@@ -200,8 +214,9 @@ function client(){
  ${p('big','business',S.big==='business','Business','I want to run or invest in a business in Albania.')}
  ${S.big==='business'?`<h3>Which is closer?</h3>${p('route','self',a.route==='self','I will work for myself','Self-employed permit')}${p('route','investor',a.route==='investor','I am investing in a business','Investor permit')}`:''}
  <p class="mute">Your lawyer confirms the right permit before anything is sent.</p>
- ${a.route?'<button type="button" class="main" data-act="next">Next</button>':''}</div>`;
- if(S.step===1)return `<form class="stack">${bar}<h2>About you</h2>
+ <div><label class="tick"><input id="privacy-read" type="checkbox" ${a.privacyRead?'checked':''}><span>I have read and understood the Privacy Policy.</span></label><a class="plain policy" href="/privacy">Privacy Policy</a></div>
+ ${a.route?`<button type="button" class="main" data-act="next" ${a.privacyRead?'':'disabled'}>Next</button>`:''}</div>`;
+ if(S.step===1)return `<form class="stack">${bar}<h2>About you</h2><p>We collect this information to assess your application and personalise your checklist.</p><p class="mute">Prototype only. Use fictional details.</p>
  ${FLD.name(a)}
  ${FLD.phone(a)}
  ${FLD.email(a)}
@@ -209,6 +224,7 @@ function client(){
  ${FLD.city(a)}
  ${FLD.when(a)}
  ${housingFields(a)}
+ ${seeking(a)?sharePreference():''}
  <p class="mute">Don't enter your passport number here.</p>
  <div class="row">${back}<button class="main">Next</button></div></form>`;
  if(S.step===2)return `<form class="stack">${bar}<h2>${a.route==='nomad'?'About your work':'About your business'}</h2>
@@ -217,6 +233,7 @@ function client(){
  ${FLD.activity(a)}
  <div class="row">${back}<button class="main">Show my documents</button></div></form>`;
  if(section()==='profile')return profile();
+ if(section()==='settings')return clientSettings();
  if(section()==='properties')return clientNav()+housingPanel(a);
  if(section()==='documents')return documents();
  const docs=list(a),ready=docs.filter(d=>S.have[d.g+d.t]).length;
@@ -243,7 +260,15 @@ const entryRows=a=>`<div class="cases">${a.map(x=>`<button type="button" class="
 const homeView=()=>{const open=cases.filter(left).length;return `<div class="stack"><h2>Overview</h2>
  <dl class="stats"><div><dt>Entries</dt><dd>${cases.length}</dd></div><div><dt>Missing documents</dt><dd>${open}</dd></div><div><dt>Documents complete</dt><dd>${cases.length-open}</dd></div></dl>
  <h3>Latest entries</h3>${cases.length?entryRows(cases.slice(0,5))+'<p><a href="/admin/entries">View all entries</a></p>':'<p class="mute">No entries yet.</p>'}</div>`};
-const settingsView=()=>`<div class="stack"><h2>Settings</h2><div class="box"><label for="firm">Law firm's WhatsApp number<input id="firm" type="tel" value="${esc(firm)}" placeholder="+355 …"></label><p class="mute">Clients' answers open in a chat with this number.</p><button type="button" data-act="firm">Save number</button></div></div>`;
+const settingsView=()=>`<div class="stack"><h2>Settings</h2><div class="box"><label for="firm">Law firm's WhatsApp number<input id="firm" type="tel" value="${esc(firm)}" placeholder="+355 …"></label><p class="mute">Clients' answers open in a chat with this number.</p><button type="button" data-act="firm">Save number</button></div>
+ <details class="box"><summary>Staff permissions</summary>
+ <p>Manage who can access client information and documents.</p>
+ <p class="mute">Preview only. These roles do not control access.</p>
+ <label>Example role<select id="sample-role"><option>Legal team</option><option>Real estate team</option></select></label>
+ <p id="sample-access" role="status">Assigned cases and supporting documents</p></details>
+ <details class="box"><summary>Activity log</summary><p>Review account activity and changes to client records.</p>
+ <p class="mute">Sample events only. This prototype does not record security events.</p>
+ <ul><li>10:15 · Legal team updated a case stage</li><li>09:30 · Staff member signed in</li></ul></details></div>`;
 function firmView(){
  if(section()==='settings'&&!dbErr)return settingsView();
  if(dbErr)return `<div class="stack"><h2>Entries</h2><p>${esc(dbErr)}</p></div>`;
@@ -269,7 +294,20 @@ function firmView(){
  <button type="button" data-act="del">${S.sure?'Tap again to delete for good':'Delete client'}</button></div>`;
 }
 // The form lives at / and the finished checklist at /dashboard.
-function draw(){const v=view();if(v==='client'){const to=S.step===3?'/dashboard':'/',there=S.step===3?/^\/dashboard(\/(profile|documents|properties))?\/?$/.test(location.pathname):location.pathname==='/';if(!there)history[S.step===3&&moved?'pushState':'replaceState'](null,'',to)}moved=false;if(v==='firm')markStaff();$('staff').hidden=v==='firm'||!isStaff();$('back').href=v==='firm'?'/':'https://vloralegaladvice.com/';$('back').textContent=v==='firm'?'View Portal':'Back to Main Site';if(v==='firm'){$('head').textContent='Admin';$('sub').textContent='See and manage client entries.'}else{const d=S.step===3;$('head').textContent=d?{profile:'My Profile',documents:'Documents',properties:'Properties'}[section()]||'Dashboard':'Albania Visa & Permit Checklist';$('sub').textContent=d?ROUTES[S.a.route]+' permit':'Find the documents you need for your move and business setup.'}app.innerHTML=v==='firm'?adminNav()+firmView():client();if($('listings')){refreshListings();if(!failed&&!shortlistReady())loadCatalog()}pending=false;document.documentElement.classList.remove('wait')}
+function draw(){
+ const page=$('page-'+location.pathname.slice(1).replace(/\/$/,''));
+ if(page instanceof HTMLTemplateElement){
+  const dashboard=S.step===3;
+  $('head').textContent=page.dataset.title;
+  document.title=page.dataset.title+' | Vlora Legal';
+  $('sub').textContent='';
+  $('back').href=dashboard?'/dashboard/settings':'/';
+  $('back').textContent=dashboard?'Back to Settings':'Back to portal';
+  app.replaceChildren(page.content.cloneNode(true));
+  document.documentElement.classList.remove('wait');
+  return;
+ }
+ const v=view();if(v==='client'){const to=S.step===3?'/dashboard':'/',there=S.step===3?/^\/dashboard(\/(profile|documents|properties|settings))?\/?$/.test(location.pathname):location.pathname==='/';if(!there)history[S.step===3&&moved?'pushState':'replaceState'](null,'',to)}moved=false;if(v==='firm')markStaff();$('staff').hidden=v==='firm'||!isStaff();$('back').href=v==='firm'?'/':'https://vloralegaladvice.com/';$('back').textContent=v==='firm'?'View Portal':'Back to Main Site';if(v==='firm'){$('head').textContent='Admin';$('sub').textContent='See and manage client entries.'}else{const d=S.step===3;$('head').textContent=d?{profile:'My Profile',documents:'Documents',properties:'Properties',settings:'Settings'}[section()]||'Dashboard':'Albania Visa & Permit Checklist';$('sub').textContent=d?ROUTES[S.a.route]+' permit':'Find the documents you need for your move and business setup.'}app.innerHTML=v==='firm'?adminNav()+firmView():client();if($('listings')){refreshListings();if(!failed&&!shortlistReady())loadCatalog()}pending=false;document.documentElement.classList.remove('wait')}
 const soft=()=>{const e=document.activeElement;if(app.contains(e)&&/INPUT|TEXTAREA|SELECT/.test(e.tagName))pending=true;else draw()};
 const go=()=>{draw();scrollTo(0,0)};
 const patch=(c,o)=>{Object.assign(c,o);return save(()=>db.doc('cases/'+c.id).update(o))};
@@ -292,9 +330,18 @@ app.addEventListener('submit',e=>{e.preventDefault();
  S.step++;moved=true;keep();if(S.step===3)saveEntry();go()});
 app.addEventListener('input',e=>{const t=e.target;if(t.dataset.k){S.a[t.dataset.k]=t.value;t.setCustomValidity('');if(t.id==='f-num'||t.id==='f-cc'){if(t.id==='f-num'&&e.inputType!=='insertText')fixPhone();$('code').textContent=code(S.a.cc);S.a.phone=fullPhone(S.a)}keep()}});
 app.addEventListener('change',e=>{const t=e.target,c=cur();
- if(t.id==='f-num')fixPhone();
+ if(t.id==='privacy-read'){
+  S.a.privacyRead=t.checked;keep();
+  const next=app.querySelector('[data-act="next"]');if(next)next.disabled=!t.checked;
+ }
+ else if(t.id==='share-home'){
+  S.a.shareHome=t.checked;keep();
+  const record=currentClient();if(record)patch(record,{shareHome:t.checked});
+ }
+ else if(t.id==='f-num')fixPhone();
+ else if(t.id==='sample-role')$('sample-access').textContent=t.selectedIndex?'Housing preferences and contact details with consent only':'Assigned cases and supporting documents';
  else if(t.id==='f-housing'){
-  S.a.housing=t.value;S.a.budget='';S.a.beds='';keep();draw();$('f-housing').focus()
+  S.a.housing=t.value;if(!seeking(S.a))S.a.shareHome=false;S.a.budget='';S.a.beds='';keep();draw();$('f-housing').focus()
  }
  else if(c&&t.id==='housing-status')patch(c,{housingStatus:t.value});
  else if(t.id==='f-route'){S.big=S.a.route==='nomad'?'nomad':'business';keep();draw();$('f-route').focus()}
@@ -336,7 +383,7 @@ document.addEventListener('click',e=>{const l=e.target.closest('a[href^="/admin"
  if(!l||e.button||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
  e.preventDefault();const tab=l.closest('.tabs');
  if(l.pathname!==location.pathname)history.pushState(null,'',l.pathname);
- filter='Matches';limit=6;S.open=null;S.sure=false;S.at=null;go();if(tab)app.querySelector('.tabs [aria-current]')?.focus()});
+ filter='Matches';limit=6;S.open=null;S.sure=false;S.at=null;go();if(tab&&e.detail===0)app.querySelector('.tabs [aria-current]')?.focus()});
 
 async function connect(){
  const slow=setTimeout(()=>{if(!cases){dbErr='The client list did not load. Reload the page to try again.';if(view()==='firm')soft()}},10000);

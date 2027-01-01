@@ -209,3 +209,36 @@ ul{list-style:none;margin:0;padding:0}li{border-top:1px solid var(--muted)}
 .property strong{font-size:18px;margin-top:auto}
 .property .acts{flex-wrap:wrap;justify-content:flex-start}
 @media(max-width:420px){.tabs{font-size:14px;gap:0 10px}.filters .small{padding-inline:9px}}
+
+.policy {font:inherit;color:var(--primary);min-height:36px;padding:0;text-align:left}
+.foot .policy {display:block;color:var(--footer-link);min-height:0;margin-bottom:.45em;text-decoration:none}
+.foot .policy:hover {text-decoration:underline}
+.privacy-box {margin-top:24px}
+details.box {display:block}
+details.box summary,.privacy-box summary {font-weight:600;cursor:pointer}
+details.box > :not(summary),.privacy-box details > :not(summary) {margin-top:12px}
+button:disabled {cursor:not-allowed;opacity:.55}
+
+.preferences .setting {
+ display:flex;align-items:center;justify-content:space-between;gap:20px;
+ width:100%;padding:20px 0;border:0;border-bottom:1px solid var(--muted);
+ background:transparent;border-radius:0;font:500 16px/1.45 Roboto,system-ui,sans-serif;
+ color:var(--foreground);cursor:pointer;text-align:left;
+}
+.setting small {display:block;margin-top:4px;max-width:52ch;color:var(--muted-foreground);font:400 14px/1.5 Roboto,system-ui,sans-serif}
+.setting input[role=switch] {appearance:none;flex:0 0 44px;width:44px;min-height:0;height:26px;padding:3px;border:0;border-radius:20px;background:var(--input);cursor:pointer}
+.setting input[role=switch]::before {content:"";display:block;width:20px;height:20px;background:var(--background);border-radius:50%}
+.setting input[role=switch]:checked {background:var(--primary)}
+.setting input[role=switch]:checked::before {transform:translateX(18px)}
+.preferences .mute {margin-top:20px;font-size:14px}
+@media(forced-colors:active){.setting input[role=switch]{appearance:auto}}
+
+
+.settings-info {margin-top:24px;border-top:1px solid var(--muted);padding-top:22px}
+.settings-info .stack {margin-top:10px;gap:10px}
+.settings-info p {color:var(--muted-foreground)}
+
+.search-summary{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 16px}
+.search-summary strong{font-weight:500}
+
+.housing-consent{font-size:14px;color:var(--muted-foreground)}

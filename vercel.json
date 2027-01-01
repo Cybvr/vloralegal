@@ -1,8 +1,14 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "rewrites": [
+    { "source": "/privacy", "destination": "/index.html" },
+    { "source": "/terms", "destination": "/index.html" },
+    { "source": "/cookies", "destination": "/index.html" },
+    { "source": "/security", "destination": "/index.html" },
+    { "source": "/requests", "destination": "/index.html" },
     { "source": "/dashboard", "destination": "/index.html" },
     { "source": "/dashboard/properties", "destination": "/index.html" },
+    { "source": "/dashboard/settings", "destination": "/index.html" },
     { "source": "/dashboard/profile", "destination": "/index.html" },
     { "source": "/dashboard/documents", "destination": "/index.html" },
     { "source": "/admin", "destination": "/index.html" },
