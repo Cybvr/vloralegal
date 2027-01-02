@@ -29,7 +29,7 @@ const page = (error, next) => `<!DOCTYPE html>
 <link rel="stylesheet" href="/styles.css">
 </head>
 <body class="login">
-<header><div class="wrap top"><img src="/logo.png" width="480" height="441" alt="Vlora legal advice and real estate"><div class="portal-name">Visa &amp; Relocation Portal <span>Demo V1</span></div><a class="back" href="https://vloralegaladvice.com/">Back to Main Site</a></div></header>
+<header><div class="wrap top"><img src="/logo.png" width="480" height="441" alt="Vlora legal advice and real estate"><div class="portal-name">Visa &amp; Relocation Portal <span>Demo V1</span></div><a class="back" href="/" title="Home" aria-label="Home"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8M5.5 9v11h4.5v-6h4v6h4.5V9"/></svg></a></div></header>
 <main><form class="stack" method="post" action="/login">
 <h1>Log in</h1>
 <input type="hidden" name="next" value="${next}">
