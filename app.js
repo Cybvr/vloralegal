@@ -30,6 +30,9 @@ const EXTRA={
  nomad:['Work contract with an employer registered outside Albania, showing job, salary, length and no fixed workplace. Apostilled, translated and notarised','Proof of the qualification your contract asks for','Proof from a bank in Albania that your salary is paid there','Proof of health insurance in Albania','Criminal record from your home country, from the last 6 months. Legalised, translated and notarised (first application only)'],
  self:['Proof that your business is registered with the National Business Center (QKB)'],
  investor:['Proof that your business is registered with the National Business Center (QKB)','Financial report on how the business is doing']};
+// Required by the law firm for both business permits, on top of the official list.
+const VISA_D='Visa D (long-stay visa), if your nationality needs one';
+const FIRM=['Immigration payment slip','Diploma related to the business you have opened','Bank statement with a balance of at least €5,000'];
 const COMPANY=['Application form','Passport or ID of the person applying','Passport or ID of each founder and the administrator','Authorisation letter, if someone else files for you','Company statute and founding deed'];
 const STAGES=[
  ['Initial review','Check the answers and confirm the permit route.'],
@@ -67,8 +70,10 @@ const documentNames=new Map([
  [SOLE,'Sole trader documents'],
  [UNSURE,'Business documents']
 ]);
-const documentName=d=>documentNames.get(d.t)??d.t;
-const list=a=>[...[...COMMON,...(EXTRA[a.route]||[])].map(t=>({t,g:PERMIT,s:0})),
+const documentName=d=>d.n??documentNames.get(d.t)??d.t;
+const documentNote=d=>d.t===FIRM[0]?'<small>We give you the slip. You pay it at the bank, then upload the proof.</small>':'';
+const isBusiness=a=>a.route==='self'||a.route==='investor';
+const list=a=>[...[...(isBusiness(a)?[VISA_D]:[]),...COMMON,...(EXTRA[a.route]||[]),...(isBusiness(a)?FIRM:[])].map(t=>({t,g:PERMIT,s:0,...(isBusiness(a)&&t===COMMON[2]?{n:'Rental contract'}:{})})),
  ...(a.route==='nomad'?[]:a.form==='company'?COMPANY.map(t=>({t,g:BIZ,s:0})):[{t:a.form==='sole'?SOLE:UNSURE,g:BIZ,s:0}])];
 const val=(k,a)=>k==='route'?ROUTES[a.route]:k==='form'?(a.route==='nomad'?'':FORMS[a.form]):k==='when'&&ISO.test(a.when||'')?longDate(a.when):a[k];
 const summary=()=>'New visa and permit enquiry\n'+FIELDS.map(([l,k])=>[l,String(val(k,S.a)||'').replace(/\s+/g,' ').trim()]).filter(x=>x[1]).map(x=>x.join(': ')).join('\n')+'\nAlready have: '+list(S.a).filter(d=>S.have[d.g+d.t]).length+' of '+list(S.a).length+' documents';
@@ -203,7 +208,7 @@ function clientSettings(){
 function documents(){
  const a=S.a;
  return clientNav()+`<div class="stack"><p class="mute">PDF, JPG or PNG, up to 10 MB each. Files are saved in this browser only and are not sent to your lawyer.</p>
- <ul class="rows">${list(a).map((d,i)=>{const k=d.g+d.t,f=uploads[k];return `<li class="item"><span>${esc(documentName(d))}${findHome(d)}${f?`<small>${esc(f.name)}, ${size(f.size)}</small>`:''}</span><span class="acts">${f?`<button type="button" class="small" data-act="viewf" data-v="${esc(k)}" aria-label="View ${esc(documentName(d))}">View</button><button type="button" class="small" data-act="delf" data-v="${esc(k)}" aria-label="Remove ${esc(documentName(d))}">Remove</button>`:`<label class="btn small up">Upload<input type="file" id="u${i}" data-up="${esc(k)}" accept=".pdf,.jpg,.jpeg,.png" aria-label="Upload ${esc(documentName(d))}"></label>`}</span></li>`}).join('')}</ul></div>`;
+ <ul class="rows">${list(a).map((d,i)=>{const k=d.g+d.t,f=uploads[k];return `<li class="item"><span>${esc(documentName(d))}${documentNote(d)}${findHome(d)}${f?`<small>${esc(f.name)}, ${size(f.size)}</small>`:''}</span><span class="acts">${f?`<button type="button" class="small" data-act="viewf" data-v="${esc(k)}" aria-label="View ${esc(documentName(d))}">View</button><button type="button" class="small" data-act="delf" data-v="${esc(k)}" aria-label="Remove ${esc(documentName(d))}">Remove</button>`:`<label class="btn small up">Upload<input type="file" id="u${i}" data-up="${esc(k)}" accept=".pdf,.jpg,.jpeg,.png" aria-label="Upload ${esc(documentName(d))}"></label>`}</span></li>`}).join('')}</ul></div>`;
 }
 function client(){
  const a=S.a,bar=`<div class="bar" role="img" aria-label="Step ${S.step+1} of 3"><i style="width:${(S.step+1)/3*100}%"></i></div>`;
@@ -242,8 +247,8 @@ function client(){
  const steps=[
  ['Your details',true,`<p>Check your contact details, move date and ${a.route==='nomad'?'work':'business'} information. Use “Edit details” below to make changes.</p><dl class="details">${FIELDS.filter(([,k])=>val(k,a)).map(([l,k])=>`<div><dt>${{route:'Permit',phone:'Phone number',when:'Move date',...(a.route==='nomad'?{biz:'Employer',activity:'Job description'}:{activity:'Business description'})}[k]||l}</dt><dd>${esc(val(k,a))}</dd></div>`).join('')}</dl><p><a href="/dashboard/profile">Edit details</a></p>`],
  ['Your documents',ready===docs.length,`<p>${ready} of ${docs.length} ready. Tick each document when you have it, or upload it in <a href="/dashboard/documents">Documents</a>.</p>
- <ul>${docs.map((d,i)=>`<li><label class="tick" for="h${i}"><input type="checkbox" id="h${i}" data-have="${esc(d.g+d.t)}"${S.have[d.g+d.t]?' checked':''}><span>${esc(documentName(d))}</span></label>${findHome(d)}</li>`).join('')}</ul>
- <p class="mute">Based on the official <a href="https://e-albania.al/assets/services/DPPSH/15146_LU_Documets.pdf">e-Albania permit list</a>${a.route!=='nomad'&&a.form==='company'?' and the <a href="https://qkb.gov.al/?p=12920">QKB company list</a>':''}, checked 1 January 2027. Papers from abroad may need a certified Albanian translation.</p>`],
+ <ul>${docs.map((d,i)=>`<li><label class="tick" for="h${i}"><input type="checkbox" id="h${i}" data-have="${esc(d.g+d.t)}"${S.have[d.g+d.t]?' checked':''}><span>${esc(documentName(d))}${documentNote(d)}</span></label>${findHome(d)}</li>`).join('')}</ul>
+ <p class="mute">Based on the official <a href="https://e-albania.al/assets/services/DPPSH/15146_LU_Documets.pdf">e-Albania permit list</a>${a.route!=='nomad'&&a.form==='company'?' and the <a href="https://qkb.gov.al/?p=12920">QKB company list</a>':''}, checked 1 January 2027.${isBusiness(a)?' Your law firm also asks for some of these documents.':''} Papers from abroad may need a certified Albanian translation.</p>`],
  ['Decision',stage>=5,'<p>The authorities decide on your application.</p>']];
  const open=steps.findIndex(x=>!x[1]),now=open===2&&stage<3?-1:open; // Decision starts once the application is sent.
  const at=S.at??(now<0?steps.length-1:now);
@@ -312,7 +317,10 @@ const go=()=>{draw();scrollTo(0,0)};
 const patch=(c,o)=>{Object.assign(c,o);return save(()=>db.doc('cases/'+c.id).update(o))};
 // Puts a submitted form into Admin in this browser. Sending it again updates the same entry.
 const saveEntry=()=>{if(!db)return;const docs=list(S.a),old=S.eid&&cases?.find(x=>x.id===S.eid);
- if(old){const same=docs.every(d=>(old.docs||[]).some(x=>x.g===d.g&&x.t===d.t));return save(()=>db.doc('cases/'+old.id).update({...S.a,...(same?{}:{docs})}))}
+ if(old){const same=docs.every(d=>(old.docs||[]).some(x=>x.g===d.g&&x.t===d.t));
+  // Keep the statuses and extra documents staff already set when the list changes.
+  const merged=[...docs.map(d=>({...d,s:(old.docs||[]).find(x=>x.g===d.g&&x.t===d.t)?.s||0})),...(old.docs||[]).filter(x=>x.g==='Added by lawyer')];
+  return save(()=>db.doc('cases/'+old.id).update({...S.a,...(same?{}:{docs:merged})}))}
  S.eid='c'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);keep();
  return save(()=>db.doc('cases/'+S.eid).set({...S.a,stage:0,docs,filed:'',note:'',created:Date.now()}))};
 const upload=async(k,file)=>{if(!file)return;
