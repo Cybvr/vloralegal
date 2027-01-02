@@ -30,8 +30,13 @@ const EXTRA={
  nomad:['Work contract with an employer registered outside Albania, showing job, salary, length and no fixed workplace. Apostilled, translated and notarised','Proof of the qualification your contract asks for','Proof from a bank in Albania that your salary is paid there','Proof of health insurance in Albania','Criminal record from your home country, from the last 6 months. Legalised, translated and notarised (first application only)'],
  self:['Proof that your business is registered with the National Business Center (QKB)'],
  investor:['Proof that your business is registered with the National Business Center (QKB)','Financial report on how the business is doing']};
+// Passports that can enter Albania without a visa, so they can apply for a permit without Visa D.
+// Every other nationality gets Visa D on the list. See README for sources. Kazakhstan is left out: its exemption ends on 17 January 2027.
+const VISA_FREE=new Set(('AL AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE IS LI NO CH GB US CA AU NZ '+
+ 'AD MC SM VA BA ME MK RS XK MD UA GE AM AZ TR IL AE JP KR SG MY BN HK MO TW CN AG BS BB KN MU SC '+
+ 'AR BR CL CO CR SV GT HN MX NI PA PY PE UY VE').split(' '));
+const VISA_D='Visa D (long-stay visa)';
 // Required by the law firm for both business permits, on top of the official list.
-const VISA_D='Visa D (long-stay visa), if your nationality needs one';
 const FIRM=['Immigration payment slip','Diploma related to the business you have opened','Bank statement with a balance of at least €5,000'];
 const COMPANY=['Application form','Passport or ID of the person applying','Passport or ID of each founder and the administrator','Authorisation letter, if someone else files for you','Company statute and founding deed'];
 const STAGES=[
@@ -73,7 +78,8 @@ const documentNames=new Map([
 const documentName=d=>d.n??documentNames.get(d.t)??d.t;
 const documentNote=d=>d.t===FIRM[0]?'<small>We give you the slip. You pay it at the bank, then upload the proof.</small>':'';
 const isBusiness=a=>a.route==='self'||a.route==='investor';
-const list=a=>[...[...(isBusiness(a)?[VISA_D]:[]),...COMMON,...(EXTRA[a.route]||[]),...(isBusiness(a)?FIRM:[])].map(t=>({t,g:PERMIT,s:0,...(isBusiness(a)&&t===COMMON[2]?{n:'Rental contract'}:{})})),
+const needsVisa=a=>!!a.nat&&!VISA_FREE.has(PLACES.find(c=>c.name===a.nat)?.id);
+const list=a=>[...[...(needsVisa(a)?[VISA_D]:[]),...COMMON,...(EXTRA[a.route]||[]),...(isBusiness(a)?FIRM:[])].map(t=>({t,g:PERMIT,s:0,...(isBusiness(a)&&t===COMMON[2]?{n:'Rental contract'}:{})})),
  ...(a.route==='nomad'?[]:a.form==='company'?COMPANY.map(t=>({t,g:BIZ,s:0})):[{t:a.form==='sole'?SOLE:UNSURE,g:BIZ,s:0}])];
 const val=(k,a)=>k==='route'?ROUTES[a.route]:k==='form'?(a.route==='nomad'?'':FORMS[a.form]):k==='when'&&ISO.test(a.when||'')?longDate(a.when):a[k];
 const summary=()=>'New visa and permit enquiry\n'+FIELDS.map(([l,k])=>[l,String(val(k,S.a)||'').replace(/\s+/g,' ').trim()]).filter(x=>x[1]).map(x=>x.join(': ')).join('\n')+'\nAlready have: '+list(S.a).filter(d=>S.have[d.g+d.t]).length+' of '+list(S.a).length+' documents';

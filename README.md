@@ -44,5 +44,6 @@ Checked on 1 January 2027. A lawyer should confirm them before clients use the a
 
 - Permits: https://e-albania.al/assets/services/DPPSH/15146_LU_Documets.pdf
 - Company registration: https://qkb.gov.al/?p=12920
-- Self-employed and investor permits also list Visa D, the immigration payment slip, a related diploma and a bank statement of at least €5,000. These came from the law firm, not the official list. A lawyer should confirm which nationalities need Visa D.
+- Self-employed and investor permits also list the immigration payment slip, a related diploma and a bank statement of at least €5,000. These came from the law firm, not the official list.
+- Visa D shows on every permit when the client's nationality is not in `VISA_FREE` in `app.js`. That list was put together on 2 January 2027 from web searches, not from the official list (Annex 3 of Council of Ministers Decision 858/2021). A lawyer should check it against the official list. Kazakhstan's exemption ends on 17 January 2027, and the 2026 exemption for Qatar and Saudi Arabia has ended, so all three show Visa D.
 - Sole trader registration: no official list found, so the app says the lawyer will confirm it.
