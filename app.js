@@ -237,20 +237,19 @@ function client(){
  if(section()==='properties')return clientNav()+housingPanel(a);
  if(section()==='documents')return documents();
  const docs=list(a),ready=docs.filter(d=>S.have[d.g+d.t]).length;
- // The last two steps follow the stage the law firm sets in Admin.
+ // Keep the firm's internal work out of this list. Decision follows the stage the law firm sets in Admin.
  const stage=cases?.find(x=>x.id===S.eid)?.stage||0;
  const steps=[
  ['Your details',true,`<p>Check your contact details, move date and ${a.route==='nomad'?'work':'business'} information. Use “Edit details” below to make changes.</p><dl class="details">${FIELDS.filter(([,k])=>val(k,a)).map(([l,k])=>`<div><dt>${{route:'Permit',phone:'Phone number',when:'Move date',...(a.route==='nomad'?{biz:'Employer',activity:'Job description'}:{activity:'Business description'})}[k]||l}</dt><dd>${esc(val(k,a))}</dd></div>`).join('')}</dl><p><a href="/dashboard/profile">Edit details</a></p>`],
  ['Your documents',ready===docs.length,`<p>${ready} of ${docs.length} ready. Tick each document when you have it, or upload it in <a href="/dashboard/documents">Documents</a>.</p>
  <ul>${docs.map((d,i)=>`<li><label class="tick" for="h${i}"><input type="checkbox" id="h${i}" data-have="${esc(d.g+d.t)}"${S.have[d.g+d.t]?' checked':''}><span>${esc(documentName(d))}</span></label>${findHome(d)}</li>`).join('')}</ul>
  <p class="mute">Based on the official <a href="https://e-albania.al/assets/services/DPPSH/15146_LU_Documets.pdf">e-Albania permit list</a>${a.route!=='nomad'&&a.form==='company'?' and the <a href="https://qkb.gov.al/?p=12920">QKB company list</a>':''}, checked 1 January 2027. Papers from abroad may need a certified Albanian translation.</p>`],
- ['Lawyer review',stage>=3,'<p>Your lawyer checks everything and sends your application.</p>'],
  ['Decision',stage>=5,'<p>The authorities decide on your application.</p>']];
- const now=steps.findIndex(x=>!x[1]);
+ const open=steps.findIndex(x=>!x[1]),now=open===2&&stage<3?-1:open; // Decision starts once the application is sent.
  const at=S.at??(now<0?steps.length-1:now);
  const state=i=>steps[i][1]?'Done':i===now?'In progress':'Not started';
  return clientNav()+`<div class="stack"><h2>Your progress</h2>
- <ol class="steps">${['Details','Documents','Review','Decision'].map((t,i)=>`<li><button type="button" id="s${i}" data-act="step" data-v="${i}" class="${steps[i][1]?'done':i===now?'now':''}"${i===at?' aria-current="step"':''}>${t}</button></li>`).join('')}</ol>
+ <ol class="steps">${['Details','Documents','Decision'].map((t,i)=>`<li><button type="button" id="s${i}" data-act="step" data-v="${i}" class="${steps[i][1]?'done':i===now?'now':''}"${i===at?' aria-current="step"':''}>${t}</button></li>`).join('')}</ol>
  <section class="step"><small>Step ${at+1} of ${steps.length}: ${state(at)}</small><h3>${steps[at][0]}</h3>${steps[at][2]}</section>
  <div class="row">${at?`<button type="button" data-act="step" data-v="${at-1}">Previous</button>`:''}${at<steps.length-1?`<button type="button" class="main" data-act="step" data-v="${at+1}">Next</button>`:''}</div></div>`;
 }
