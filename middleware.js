@@ -75,6 +75,7 @@ export default async function middleware(request) {
     const until = Date.now() + DAYS * 864e5;
     return goTo(request, next, `${COOKIE}=${until}.${await sign('session:' + until, password)}; Path=/; Max-Age=${DAYS * 86400}; HttpOnly; Secure; SameSite=Lax`);
   }
+  if (path === '/logout' && request.method === 'POST') return goTo(request, '/', `${COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax`);
   if (await signedIn(request, password)) return path === '/login' ? goTo(request, '/') : carryOn();
   return reply(401, page('', START(path)));
 }

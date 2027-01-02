@@ -20,7 +20,7 @@ Put `SITE_PASSWORD="your password"` in a file called `.env.local` (Git ignores i
 
 ## Password
 
-On Vercel the whole site sits behind a login page (`middleware.js`). Set `SITE_PASSWORD` in the Vercel project settings, then redeploy. A login lasts 30 days. Changing the password signs everyone out. Without `SITE_PASSWORD` the site stays closed. To make the site public, delete `middleware.js` and redeploy. Other hosts and local previews do not ask for a password.
+On Vercel the whole site sits behind a login page (`middleware.js`). Set `SITE_PASSWORD` in the Vercel project settings, then redeploy. A login lasts 30 days, or until the person presses Log out. Logging out does not clear answers or files saved in that browser. Changing the password signs everyone out. Without `SITE_PASSWORD` the site stays closed. To make the site public, delete `middleware.js` and redeploy. Other hosts and local previews do not ask for a password.
 
 ## Files
 
