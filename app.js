@@ -46,7 +46,7 @@ const STAGES=[
 const STATUS=['Missing','Received','Approved'];
 const FIELDS=[['Route','route'],['Name','name'],['WhatsApp','phone'],['Email','email'],['Nationality','nat'],['City in Albania','city'],['Planned move','when'],['Accommodation','housing'],['Budget (€)','budget'],['Minimum bedrooms','beds'],['Business type','form'],['Business name','biz'],['What it does','activity']];
 const blank=()=>({route:'',name:'',cc:'',num:'',phone:'',email:'',nat:'',city:'',when:'',housing:'',budget:'',beds:'',form:'unsure',biz:'',activity:''});
-let S={step:0,big:'',a:blank(),have:{},open:null,add:false,sure:false};
+let S={step:0,big:'',a:blank(),open:null,add:false,sure:false};
 let uploads={},moved=false,db=null,cases=null,firm='',dbErr='',pending=false,q=Promise.resolve();
 const view=()=>/^\/admin(\/(entries|settings))?\/?$/.test(location.pathname)?'firm':'client';
 const section=()=>location.pathname.split('/')[2]||'home';
@@ -105,10 +105,10 @@ const needsVisa=a=>!!a.nat&&!VISA_FREE.has(PLACES.find(c=>c.name===a.nat)?.id);
 const list=a=>[...[...(needsVisa(a)?[VISA_D]:[]),...COMMON,...(EXTRA[a.route]||[]),...(isBusiness(a)?FIRM:[])].map(t=>({t,g:PERMIT,s:0,...(isBusiness(a)&&t===COMMON[2]?{n:'Rental contract'}:{})})),
  ...(a.route==='nomad'?[]:a.form==='company'?COMPANY.map(t=>({t,g:BIZ,s:0})):[{t:a.form==='sole'?SOLE:UNSURE,g:BIZ,s:0}])];
 const val=(k,a)=>k==='route'?ROUTES[a.route]:k==='form'?(a.route==='nomad'?'':FORMS[a.form]):k==='when'&&ISO.test(a.when||'')?longDate(a.when):a[k];
-const summary=()=>'New visa and permit enquiry\n'+FIELDS.map(([l,k])=>[l,String(val(k,S.a)||'').replace(/\s+/g,' ').trim()]).filter(x=>x[1]).map(x=>x.join(': ')).join('\n')+'\nAlready have: '+list(S.a).filter(d=>S.have[d.g+d.t]).length+' of '+list(S.a).length+' documents';
+const summary=()=>'New visa and permit enquiry\n'+FIELDS.map(([l,k])=>[l,String(val(k,S.a)||'').replace(/\s+/g,' ').trim()]).filter(x=>x[1]).map(x=>x.join(': ')).join('\n');
 let tt;const toast=t=>{$('toast').textContent=t;clearTimeout(tt);tt=setTimeout(()=>$('toast').textContent='',3500)};
 const save=f=>q=q.then(f).then(()=>true,()=>{toast('Not saved. Check your connection and try again.');return false});
-const keep=()=>{try{localStorage.setItem('intake-draft',JSON.stringify({step:S.step,big:S.big,a:S.a,have:S.have,eid:S.eid}))}catch{}};
+const keep=()=>{try{localStorage.setItem('intake-draft',JSON.stringify({step:S.step,big:S.big,a:S.a,eid:S.eid}))}catch{}};
 const inp=(k,l,x='')=>`<label for="f-${k}">${l}<input id="f-${k}" data-k="${k}" value="${esc(S.a[k])}" ${x}></label>`;
 const pick=(k,l,o,x='')=>`<label for="f-${k}">${l}<select id="f-${k}" data-k="${k}" ${x}><option value="">Choose</option>${o.map(v=>`<option${S.a[k]===v?' selected':''}>${esc(v)}</option>`).join('')}</select></label>`;
 const groups=(docs,row)=>[PERMIT,BIZ,'Added by lawyer'].map(g=>{const d=docs.map((x,i)=>({...x,i})).filter(x=>x.g===g);return d.length?`<section><h3>${g}</h3><ul>${d.map(row).join('')}</ul></section>`:''}).join('');
@@ -138,12 +138,18 @@ const seeking=a=>housingOptions.slice(1,3).includes(a.housing);
 const renting=a=>a.housing===housingOptions[1];
 const housingFields=a=>pick('housing','Have you arranged accommodation in Albania?',housingOptions)+
  (seeking(a)?`<div class="row">${inp('budget',renting(a)?'Monthly budget (€)':'Purchase budget (€)','type="number" min="1" max="999999999"')}${pick('beds','Minimum bedrooms',['1','2','3','4','5'])}</div>`:'');
-const findHome=d=>d.t===COMMON[2]&&S.a.housing!==housingOptions[0]&&!S.have[d.g+d.t]?
+const findHome=d=>d.t===COMMON[2]&&S.a.housing!==housingOptions[0]&&!d.s&&!uploads[d.g+d.t]?
  ' <a class="find-home" href="/dashboard/properties">Find a property →</a>':'';
 const propertySite='https://vloralegaladvice.com';
 const catalog=new Map();
 let loading=false,failed=false,loaded=false,filter='Matches',limit=6;
 const currentClient=()=>cases?.find(c=>c.id===S.eid);
+const CLIENT_STATUS=['Pending','Received','Approved'];
+const clientDocs=()=>{
+ const saved=currentClient()?.docs||[],docs=list(S.a);
+ return [...docs.map(d=>({...d,s:saved.find(x=>x.g===d.g&&x.t===d.t)?.s||0})),...saved.filter(x=>x.g==='Added by lawyer')];
+};
+const statusIcon=d=>`<svg class="s${d.s}" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><circle cx="12" cy="12" r="10"/>${d.s===2?'<path d="M7.5 12.5l3 3 6-6.5"/>':''}</svg>`;
 const preferences=()=>view()==='firm'?cur():S.a;
 const propertyRecord=()=>view()==='firm'?cur():currentClient();
 const normalizeCity=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/vlore/g,'vlora');
@@ -237,7 +243,7 @@ function clientSettings(){
 function documents(){
  const a=S.a;
  return clientNav()+`<div class="stack"><p class="mute">You can upload PDF, JPG or PNG files of up to 10 MB each. Files are saved only in this browser and are not sent to us.</p>
- <ul class="rows">${list(a).map((d,i)=>{const k=d.g+d.t,f=uploads[k];return `<li class="item"><span>${esc(documentName(d))}${documentNote(d)}${findHome(d)}${f?`<small>${esc(f.name)}, ${size(f.size)}</small>`:''}</span><span class="acts">${f?`<button type="button" class="small" data-act="viewf" data-v="${esc(k)}" aria-label="View ${esc(documentName(d))}">View</button><button type="button" class="small" data-act="delf" data-v="${esc(k)}" aria-label="Remove ${esc(documentName(d))}">Remove</button>`:`<label class="btn small up">Upload<input type="file" id="u${i}" data-up="${esc(k)}" accept=".pdf,.jpg,.jpeg,.png" aria-label="Upload ${esc(documentName(d))}"></label>`}</span></li>`}).join('')}</ul></div>`;
+ <ul class="rows">${clientDocs().map((d,i)=>{const k=d.g+d.t,f=uploads[k];return `<li class="item"><span>${esc(documentName(d))}<b class="s${d.s}">${CLIENT_STATUS[d.s]}</b>${documentNote(d)}${findHome(d)}${f?`<small>${esc(f.name)}, ${size(f.size)}</small>`:''}</span><span class="acts">${f?`<button type="button" class="small" data-act="viewf" data-v="${esc(k)}" aria-label="View ${esc(documentName(d))}">View</button><button type="button" class="small" data-act="delf" data-v="${esc(k)}" aria-label="Remove ${esc(documentName(d))}">Remove</button>`:`<label class="btn small up">Upload<input type="file" id="u${i}" data-up="${esc(k)}" accept=".pdf,.jpg,.jpeg,.png" aria-label="Upload ${esc(documentName(d))}"></label>`}</span></li>`}).join('')}</ul></div>`;
 }
 function client(){
  const a=S.a,bar=`<div class="bar" role="img" aria-label="Step ${S.step+1} of 3"><i style="width:${(S.step+1)/3*100}%"></i></div>`;
@@ -270,12 +276,12 @@ function client(){
  if(section()==='settings')return clientSettings();
  if(section()==='properties')return clientNav()+housingPanel(a);
  if(section()==='documents')return documents();
- const docs=list(a),ready=docs.filter(d=>S.have[d.g+d.t]).length;
+ const docs=clientDocs(),approved=docs.filter(d=>d.s===2).length;
  const stage=cases?.find(x=>x.id===S.eid)?.stage||0;
  const steps=[
  ['Your details',true,`<p>Check your contact details, move date and ${a.route==='nomad'?'work':'business'} information. Use “Edit details” below to make changes.</p><dl class="details">${FIELDS.filter(([,k])=>val(k,a)).map(([l,k])=>`<div><dt>${{route:'Permit',phone:'Phone number',when:'Move date',...(a.route==='nomad'?{biz:'Employer',activity:'Job description'}:{activity:'Business description'})}[k]||l}</dt><dd>${esc(val(k,a))}</dd></div>`).join('')}</dl><p><a href="/dashboard/profile">Edit details</a></p>`],
- ['Your documents',ready===docs.length,`<p>You have ${ready} of ${docs.length} documents.</p>
- <ul>${docs.map((d,i)=>`<li><label class="tick" for="h${i}"><input type="checkbox" id="h${i}" data-have="${esc(d.g+d.t)}"${S.have[d.g+d.t]?' checked':''}><span>${esc(documentName(d))}${documentNote(d)}</span></label>${findHome(d)}</li>`).join('')}</ul>
+ ['Your documents',approved===docs.length,`<p>${approved} of ${docs.length} documents are approved.</p>
+ <ul>${docs.map(d=>`<li class="status">${statusIcon(d)}<span>${esc(documentName(d))}${documentNote(d)}${findHome(d)}</span><b class="s${d.s}">${CLIENT_STATUS[d.s]}</b></li>`).join('')}</ul>
  <p class="mute">This list is based on the official <a href="https://e-albania.al/assets/services/DPPSH/15146_LU_Documets.pdf">e-Albania permit list</a>${a.route!=='nomad'&&a.form==='company'?' and the <a href="https://qkb.gov.al/?p=12920">QKB company list</a>':''}, checked on 1 January 2027. Documents from outside Albania may need a certified Albanian translation.</p>`],
  ['Decision',stage>=5,'<p>The authorities decide on your application.</p>']];
  const open=steps.findIndex(x=>!x[1]),now=open===2&&stage<3?-1:open;
@@ -357,7 +363,7 @@ const upload=async(k,file)=>{if(!file)return;
  if(!['application/pdf','image/jpeg','image/png'].includes(file.type)){toast('Use a PDF, JPG or PNG file.');draw();return}
  if(file.size>10485760){toast('That file is over 10 MB.');draw();return}
  const f={name:file.name,size:file.size,blob:file};
- try{await files.put(k,f);uploads[k]=f;S.have[k]=true;keep();toast('File saved in this browser')}catch{toast('Could not save the file. Try again.')}draw()};
+ try{await files.put(k,f);uploads[k]=f;toast('File saved in this browser')}catch{toast('Could not save the file. Try again.')}draw()};
 const cur=()=>cases?.find(x=>x.id===S.open);
 const fixPhone=()=>{splitPhone(S.a);$('f-num').value=S.a.num;$('f-cc').value=S.a.cc;$('code').textContent=code(S.a.cc);S.a.phone=fullPhone(S.a);keep()};
 
@@ -383,7 +389,6 @@ app.addEventListener('change',e=>{const t=e.target,c=cur();
  else if(c&&t.id==='housing-status')patch(c,{housingStatus:t.value});
  else if(t.id==='f-route'){S.big=S.a.route==='nomad'?'nomad':'business';keep();draw();$('f-route').focus()}
  else if(t.dataset.up)upload(t.dataset.up,t.files[0]);
- else if(t.dataset.have){S.at=1;S.have[t.dataset.have]=t.checked;keep();draw();$(t.id)?.focus()}
  else if(c&&t.id==='stage'){patch(c,{stage:+t.value});draw();$('stage').focus()}
  else if(c&&t.id==='filed'){patch(c,{filed:t.value});draw()}
  else if(c&&t.id==='note')patch(c,{note:t.value});
@@ -407,7 +412,7 @@ app.addEventListener('click',async e=>{const b=e.target.closest('[data-act]');if
  case'back':S.step--;keep();go();break;
  case'step':S.at=+v;draw();$('s'+v)?.focus();break;
  case'viewf':{const u=URL.createObjectURL(uploads[v].blob);open(u,'_blank','noopener');setTimeout(()=>URL.revokeObjectURL(u),60000);break}
- case'delf':if(confirm('Remove this file?'))try{await files.del(v);delete uploads[v];S.have[v]=false;keep();draw();toast('File removed')}catch{toast('Could not remove the file. Try again.')}break;
+ case'delf':if(confirm('Remove this file?'))try{await files.del(v);delete uploads[v];draw();toast('File removed')}catch{toast('Could not remove the file. Try again.')}break;
  case'firm':{const n=$('firm').value.trim();if(await save(()=>db.doc('settings/firm').set({phone:n}))){firm=n;toast('Number saved')}break}
  case'open':filter='Matches';limit=6;S.open=v;if(section()!=='entries')history.pushState(null,'','/admin/entries');S.sure=false;go();break;
  case'close':S.open=null;S.sure=false;go();break;

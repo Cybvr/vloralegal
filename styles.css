@@ -254,3 +254,13 @@ button:disabled {cursor:not-allowed;opacity:.55}
  .portal-name {gap:5px 8px;font-size:14px}
  .portal-name span {padding:4px 6px;font-size:10px;letter-spacing:.05em}
 }
+
+.status {display:grid;grid-template-columns:24px 1fr auto;gap:12px;align-items:start;padding:12px 0}
+.status small {display:block}
+.status svg {fill:none;stroke:var(--border);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.status svg.s2 {fill:#2e7d32;stroke:#2e7d32}
+.status svg.s2 path {stroke:#fff}
+.status b,.item b {font-size:14px;font-weight:500;color:var(--muted-foreground)}
+.item b {display:block}
+.status b.s2,.item b.s2 {color:#2e7d32}
+.status .find-home {display:inline-block;margin:6px 0 0}
