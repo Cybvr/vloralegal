@@ -63,19 +63,43 @@ const documentNames=new Map([
  [EXTRA.nomad[1],'Proof of qualifications'],
  [EXTRA.nomad[2],'Proof of salary deposits'],
  [EXTRA.nomad[3],'Health insurance'],
- [EXTRA.nomad[4],'Criminal record certificate (first application only)'],
- [EXTRA.self[0],'Business registration certificate (QKB)'],
+ [EXTRA.nomad[4],'Criminal record certificate'],
+ [EXTRA.self[0],'Business registration certificate'],
  [EXTRA.investor[1],'Financial report'],
  [COMPANY[1],'Applicant passport or ID'],
  [COMPANY[2],'Founder and administrator passports or IDs'],
- [COMPANY[3],'Authorisation letter (if applicable)'],
- [FIRM[1],'Diploma related to your business'],
- [FIRM[2],'Bank statement showing at least €5,000'],
+ [COMPANY[3],'Authorisation letter'],
+ [FIRM[1],'Diploma'],
+ [FIRM[2],'Bank statement'],
+ [VISA_D,'Visa D'],
  [SOLE,'Sole trader documents'],
  [UNSURE,'Business documents']
 ]);
 const documentName=d=>d.n??documentNames.get(d.t)??d.t;
-const documentNote=d=>d.t===FIRM[0]?'<small>Pay this at the bank using the slip we provide.</small>':'';
+const documentNotes=new Map([
+ [VISA_D,'This is the long-stay visa for Albania.'],
+ [COMMON[0],'Your passport must be valid.'],
+ [COMMON[1],'The photo must be 47 x 36 mm and taken in the last 6 months.'],
+ [COMMON[2],'This can be a housing certificate or a lease contract.'],
+ [EXTRA.nomad[0],'Your employer must be registered outside Albania, and the contract must be apostilled, translated and notarised.'],
+ [EXTRA.nomad[1],'The proof must match what your contract asks for.'],
+ [EXTRA.nomad[2],'A bank in Albania must confirm that your salary is paid there.'],
+ [EXTRA.nomad[3],'The insurance must cover you in Albania.'],
+ [EXTRA.nomad[4],'You need this for a first application, and it must be from the last 6 months.'],
+ [EXTRA.self[0],'The certificate is issued by the National Business Center (QKB).'],
+ [EXTRA.investor[1],'The report must show how your business is performing.'],
+ [FIRM[0],'We provide the slip, and you pay it at the bank.'],
+ [FIRM[1],'The diploma must relate to your business.'],
+ [FIRM[2],'The statement must show a balance of at least €5,000.'],
+ [COMPANY[0],'This form is for registering your company.'],
+ [COMPANY[1],'This is for the person submitting the form.'],
+ [COMPANY[2],'We need one for each founder and for the administrator.'],
+ [COMPANY[3],'You need this if someone else files for you.'],
+ [COMPANY[4],'These documents set up your company.'],
+ [SOLE,'We will confirm which documents you need.'],
+ [UNSURE,'We will confirm which documents you need.']
+]);
+const documentNote=d=>{const t=d.n?'The contract must be for your home in Albania.':documentNotes.get(d.t);return t?`<small>${t}</small>`:''};
 const isBusiness=a=>a.route==='self'||a.route==='investor';
 const needsVisa=a=>!!a.nat&&!VISA_FREE.has(PLACES.find(c=>c.name===a.nat)?.id);
 const list=a=>[...[...(needsVisa(a)?[VISA_D]:[]),...COMMON,...(EXTRA[a.route]||[]),...(isBusiness(a)?FIRM:[])].map(t=>({t,g:PERMIT,s:0,...(isBusiness(a)&&t===COMMON[2]?{n:'Rental contract'}:{})})),
@@ -212,7 +236,7 @@ function clientSettings(){
 }
 function documents(){
  const a=S.a;
- return clientNav()+`<div class="stack"><p class="mute">PDF, JPG or PNG, up to 10 MB each. Files are saved in this browser only and are not sent to your lawyer.</p>
+ return clientNav()+`<div class="stack"><p class="mute">You can upload PDF, JPG or PNG files of up to 10 MB each. Files are saved only in this browser and are not sent to us.</p>
  <ul class="rows">${list(a).map((d,i)=>{const k=d.g+d.t,f=uploads[k];return `<li class="item"><span>${esc(documentName(d))}${documentNote(d)}${findHome(d)}${f?`<small>${esc(f.name)}, ${size(f.size)}</small>`:''}</span><span class="acts">${f?`<button type="button" class="small" data-act="viewf" data-v="${esc(k)}" aria-label="View ${esc(documentName(d))}">View</button><button type="button" class="small" data-act="delf" data-v="${esc(k)}" aria-label="Remove ${esc(documentName(d))}">Remove</button>`:`<label class="btn small up">Upload<input type="file" id="u${i}" data-up="${esc(k)}" accept=".pdf,.jpg,.jpeg,.png" aria-label="Upload ${esc(documentName(d))}"></label>`}</span></li>`}).join('')}</ul></div>`;
 }
 function client(){
@@ -223,7 +247,7 @@ function client(){
  ${p('big','nomad',S.big==='nomad','Digital nomad','I work online for an employer outside Albania.')}
  ${p('big','business',S.big==='business','Business','I want to run or invest in a business in Albania.')}
  ${S.big==='business'?`<h3>Which is closer?</h3>${p('route','self',a.route==='self','I will work for myself','Self-employed permit')}${p('route','investor',a.route==='investor','I am investing in a business','Investor permit')}`:''}
- <p class="mute">Your lawyer confirms the right permit before anything is sent.</p>
+ <p class="mute">We will confirm the right permit before we send your application.</p>
  <div><label class="tick"><input id="privacy-read" type="checkbox" ${a.privacyRead?'checked':''}><span>I have read and understood the Privacy Policy.</span></label><a class="plain policy" href="/privacy">Privacy Policy</a></div>
  ${a.route?`<button type="button" class="main" data-act="next" ${a.privacyRead?'':'disabled'}>Next</button>`:''}</div>`;
  if(S.step===1)return `<form class="stack">${bar}<h2>About you</h2><p>We collect this information to assess your application and personalise your checklist.</p><p class="mute">Please use fictional details in this prototype.</p>
@@ -250,9 +274,9 @@ function client(){
  const stage=cases?.find(x=>x.id===S.eid)?.stage||0;
  const steps=[
  ['Your details',true,`<p>Check your contact details, move date and ${a.route==='nomad'?'work':'business'} information. Use “Edit details” below to make changes.</p><dl class="details">${FIELDS.filter(([,k])=>val(k,a)).map(([l,k])=>`<div><dt>${{route:'Permit',phone:'Phone number',when:'Move date',...(a.route==='nomad'?{biz:'Employer',activity:'Job description'}:{activity:'Business description'})}[k]||l}</dt><dd>${esc(val(k,a))}</dd></div>`).join('')}</dl><p><a href="/dashboard/profile">Edit details</a></p>`],
- ['Your documents',ready===docs.length,`<p>You have ${ready} of ${docs.length} documents. Tick the ones you have or upload them in <a href="/dashboard/documents">Documents</a>.</p>
+ ['Your documents',ready===docs.length,`<p>You have ${ready} of ${docs.length} documents.</p>
  <ul>${docs.map((d,i)=>`<li><label class="tick" for="h${i}"><input type="checkbox" id="h${i}" data-have="${esc(d.g+d.t)}"${S.have[d.g+d.t]?' checked':''}><span>${esc(documentName(d))}${documentNote(d)}</span></label>${findHome(d)}</li>`).join('')}</ul>
- <p class="mute">Based on the official <a href="https://e-albania.al/assets/services/DPPSH/15146_LU_Documets.pdf">e-Albania permit list</a>${a.route!=='nomad'&&a.form==='company'?' and the <a href="https://qkb.gov.al/?p=12920">QKB company list</a>':''}, checked 1 January 2027. Papers from abroad may need a certified Albanian translation.</p>`],
+ <p class="mute">This list is based on the official <a href="https://e-albania.al/assets/services/DPPSH/15146_LU_Documets.pdf">e-Albania permit list</a>${a.route!=='nomad'&&a.form==='company'?' and the <a href="https://qkb.gov.al/?p=12920">QKB company list</a>':''}, checked on 1 January 2027. Documents from outside Albania may need a certified Albanian translation.</p>`],
  ['Decision',stage>=5,'<p>The authorities decide on your application.</p>']];
  const open=steps.findIndex(x=>!x[1]),now=open===2&&stage<3?-1:open;
  const at=S.at??(now<0?steps.length-1:now);
