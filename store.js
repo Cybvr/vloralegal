@@ -1,5 +1,3 @@
-// Saves the client list in this browser. To share it between devices, replace
-// openStore() with a database that offers the same calls and requires sign-in.
 const KEY = 'vlora-store';
 const listeners = [];
 
@@ -42,7 +40,6 @@ export function openStore() {
   };
 }
 
-// Only hides the staff link. This is not a login.
 export function isStaff() {
   try { return localStorage.getItem('vlora-staff') === '1'; } catch { return false; }
 }

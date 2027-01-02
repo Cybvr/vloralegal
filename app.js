@@ -30,13 +30,10 @@ const EXTRA={
  nomad:['Work contract with an employer registered outside Albania, showing job, salary, length and no fixed workplace. Apostilled, translated and notarised','Proof of the qualification your contract asks for','Proof from a bank in Albania that your salary is paid there','Proof of health insurance in Albania','Criminal record from your home country, from the last 6 months. Legalised, translated and notarised (first application only)'],
  self:['Proof that your business is registered with the National Business Center (QKB)'],
  investor:['Proof that your business is registered with the National Business Center (QKB)','Financial report on how the business is doing']};
-// Passports that can enter Albania without a visa, so they can apply for a permit without Visa D.
-// Every other nationality gets Visa D on the list. See README for sources. Kazakhstan is left out: its exemption ends on 17 January 2027.
 const VISA_FREE=new Set(('AL AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE IS LI NO CH GB US CA AU NZ '+
  'AD MC SM VA BA ME MK RS XK MD UA GE AM AZ TR IL AE JP KR SG MY BN HK MO TW CN AG BS BB KN MU SC '+
  'AR BR CL CO CR SV GT HN MX NI PA PY PE UY VE').split(' '));
 const VISA_D='Visa D (long-stay visa)';
-// Required by the law firm for both business permits, on top of the official list.
 const FIRM=['Immigration payment slip','Diploma related to the business you have opened','Bank statement with a balance of at least €5,000'];
 const COMPANY=['Application form','Passport or ID of the person applying','Passport or ID of each founder and the administrator','Authorisation letter, if someone else files for you','Company statute and founding deed'];
 const STAGES=[
@@ -248,15 +245,14 @@ function client(){
  if(section()==='properties')return clientNav()+housingPanel(a);
  if(section()==='documents')return documents();
  const docs=list(a),ready=docs.filter(d=>S.have[d.g+d.t]).length;
- // Keep the firm's internal work out of this list. Decision follows the stage the law firm sets in Admin.
  const stage=cases?.find(x=>x.id===S.eid)?.stage||0;
  const steps=[
  ['Your details',true,`<p>Check your contact details, move date and ${a.route==='nomad'?'work':'business'} information. Use “Edit details” below to make changes.</p><dl class="details">${FIELDS.filter(([,k])=>val(k,a)).map(([l,k])=>`<div><dt>${{route:'Permit',phone:'Phone number',when:'Move date',...(a.route==='nomad'?{biz:'Employer',activity:'Job description'}:{activity:'Business description'})}[k]||l}</dt><dd>${esc(val(k,a))}</dd></div>`).join('')}</dl><p><a href="/dashboard/profile">Edit details</a></p>`],
  ['Your documents',ready===docs.length,`<p>${ready} of ${docs.length} ready. Tick each document when you have it, or upload it in <a href="/dashboard/documents">Documents</a>.</p>
  <ul>${docs.map((d,i)=>`<li><label class="tick" for="h${i}"><input type="checkbox" id="h${i}" data-have="${esc(d.g+d.t)}"${S.have[d.g+d.t]?' checked':''}><span>${esc(documentName(d))}${documentNote(d)}</span></label>${findHome(d)}</li>`).join('')}</ul>
- <p class="mute">Based on the official <a href="https://e-albania.al/assets/services/DPPSH/15146_LU_Documets.pdf">e-Albania permit list</a>${a.route!=='nomad'&&a.form==='company'?' and the <a href="https://qkb.gov.al/?p=12920">QKB company list</a>':''}, checked 1 January 2027.${isBusiness(a)?' Your law firm also asks for some of these documents.':''} Papers from abroad may need a certified Albanian translation.</p>`],
+ <p class="mute">Based on the official <a href="https://e-albania.al/assets/services/DPPSH/15146_LU_Documets.pdf">e-Albania permit list</a>${a.route!=='nomad'&&a.form==='company'?' and the <a href="https://qkb.gov.al/?p=12920">QKB company list</a>':''}, checked 1 January 2027. Papers from abroad may need a certified Albanian translation.</p>`],
  ['Decision',stage>=5,'<p>The authorities decide on your application.</p>']];
- const open=steps.findIndex(x=>!x[1]),now=open===2&&stage<3?-1:open; // Decision starts once the application is sent.
+ const open=steps.findIndex(x=>!x[1]),now=open===2&&stage<3?-1:open;
  const at=S.at??(now<0?steps.length-1:now);
  const state=i=>steps[i][1]?'Done':i===now?'In progress':'Not started';
  return clientNav()+`<div class="stack"><h2>Your progress</h2>
@@ -321,10 +317,8 @@ function draw(){
 const soft=()=>{const e=document.activeElement;if(app.contains(e)&&/INPUT|TEXTAREA|SELECT/.test(e.tagName))pending=true;else draw()};
 const go=()=>{draw();scrollTo(0,0)};
 const patch=(c,o)=>{Object.assign(c,o);return save(()=>db.doc('cases/'+c.id).update(o))};
-// Puts a submitted form into Admin in this browser. Sending it again updates the same entry.
 const saveEntry=()=>{if(!db)return;const docs=list(S.a),old=S.eid&&cases?.find(x=>x.id===S.eid);
  if(old){const same=docs.every(d=>(old.docs||[]).some(x=>x.g===d.g&&x.t===d.t));
-  // Keep the statuses and extra documents staff already set when the list changes.
   const merged=[...docs.map(d=>({...d,s:(old.docs||[]).find(x=>x.g===d.g&&x.t===d.t)?.s||0})),...(old.docs||[]).filter(x=>x.g==='Added by lawyer')];
   return save(()=>db.doc('cases/'+old.id).update({...S.a,...(same?{}:{docs:merged})}))}
  S.eid='c'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);keep();
