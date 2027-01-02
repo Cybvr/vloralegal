@@ -69,11 +69,13 @@ const documentNames=new Map([
  [COMPANY[1],'Applicant passport or ID'],
  [COMPANY[2],'Founder and administrator passports or IDs'],
  [COMPANY[3],'Authorisation letter (if applicable)'],
+ [FIRM[1],'Diploma related to your business'],
+ [FIRM[2],'Bank statement showing at least €5,000'],
  [SOLE,'Sole trader documents'],
  [UNSURE,'Business documents']
 ]);
 const documentName=d=>d.n??documentNames.get(d.t)??d.t;
-const documentNote=d=>d.t===FIRM[0]?'<small>We give you the slip. You pay it at the bank, then upload the proof.</small>':'';
+const documentNote=d=>d.t===FIRM[0]?'<small>Pay this at the bank using the slip we provide.</small>':'';
 const isBusiness=a=>a.route==='self'||a.route==='investor';
 const needsVisa=a=>!!a.nat&&!VISA_FREE.has(PLACES.find(c=>c.name===a.nat)?.id);
 const list=a=>[...[...(needsVisa(a)?[VISA_D]:[]),...COMMON,...(EXTRA[a.route]||[]),...(isBusiness(a)?FIRM:[])].map(t=>({t,g:PERMIT,s:0,...(isBusiness(a)&&t===COMMON[2]?{n:'Rental contract'}:{})})),
@@ -224,7 +226,7 @@ function client(){
  <p class="mute">Your lawyer confirms the right permit before anything is sent.</p>
  <div><label class="tick"><input id="privacy-read" type="checkbox" ${a.privacyRead?'checked':''}><span>I have read and understood the Privacy Policy.</span></label><a class="plain policy" href="/privacy">Privacy Policy</a></div>
  ${a.route?`<button type="button" class="main" data-act="next" ${a.privacyRead?'':'disabled'}>Next</button>`:''}</div>`;
- if(S.step===1)return `<form class="stack">${bar}<h2>About you</h2><p>We collect this information to assess your application and personalise your checklist.</p><p class="mute">Prototype only. Use fictional details.</p>
+ if(S.step===1)return `<form class="stack">${bar}<h2>About you</h2><p>We collect this information to assess your application and personalise your checklist.</p><p class="mute">Please use fictional details in this prototype.</p>
  ${FLD.name(a)}
  ${FLD.phone(a)}
  ${FLD.email(a)}
@@ -248,7 +250,7 @@ function client(){
  const stage=cases?.find(x=>x.id===S.eid)?.stage||0;
  const steps=[
  ['Your details',true,`<p>Check your contact details, move date and ${a.route==='nomad'?'work':'business'} information. Use “Edit details” below to make changes.</p><dl class="details">${FIELDS.filter(([,k])=>val(k,a)).map(([l,k])=>`<div><dt>${{route:'Permit',phone:'Phone number',when:'Move date',...(a.route==='nomad'?{biz:'Employer',activity:'Job description'}:{activity:'Business description'})}[k]||l}</dt><dd>${esc(val(k,a))}</dd></div>`).join('')}</dl><p><a href="/dashboard/profile">Edit details</a></p>`],
- ['Your documents',ready===docs.length,`<p>${ready} of ${docs.length} ready. Tick each document when you have it, or upload it in <a href="/dashboard/documents">Documents</a>.</p>
+ ['Your documents',ready===docs.length,`<p>You have ${ready} of ${docs.length} documents. Tick the ones you have or upload them in <a href="/dashboard/documents">Documents</a>.</p>
  <ul>${docs.map((d,i)=>`<li><label class="tick" for="h${i}"><input type="checkbox" id="h${i}" data-have="${esc(d.g+d.t)}"${S.have[d.g+d.t]?' checked':''}><span>${esc(documentName(d))}${documentNote(d)}</span></label>${findHome(d)}</li>`).join('')}</ul>
  <p class="mute">Based on the official <a href="https://e-albania.al/assets/services/DPPSH/15146_LU_Documets.pdf">e-Albania permit list</a>${a.route!=='nomad'&&a.form==='company'?' and the <a href="https://qkb.gov.al/?p=12920">QKB company list</a>':''}, checked 1 January 2027. Papers from abroad may need a certified Albanian translation.</p>`],
  ['Decision',stage>=5,'<p>The authorities decide on your application.</p>']];
@@ -269,11 +271,11 @@ const homeView=()=>{const open=cases.filter(left).length;return `<div class="sta
 const settingsView=()=>`<div class="stack"><h2>Settings</h2><div class="box"><label for="firm">Law firm's WhatsApp number<input id="firm" type="tel" value="${esc(firm)}" placeholder="+355 …"></label><p class="mute">Clients' answers open in a chat with this number.</p><button type="button" data-act="firm">Save number</button></div>
  <details class="box"><summary>Staff permissions</summary>
  <p>Manage who can access client information and documents.</p>
- <p class="mute">Preview only. These roles do not control access.</p>
+ <p class="mute">These roles do not control access in this preview.</p>
  <label>Example role<select id="sample-role"><option>Legal team</option><option>Real estate team</option></select></label>
  <p id="sample-access" role="status">Assigned cases and supporting documents</p></details>
  <details class="box"><summary>Activity log</summary><p>Review account activity and changes to client records.</p>
- <p class="mute">Sample events only. This prototype does not record security events.</p>
+ <p class="mute">These are sample events because this prototype does not record activity.</p>
  <ul><li>10:15 · Legal team updated a case stage</li><li>09:30 · Staff member signed in</li></ul></details></div>`;
 function firmView(){
  if(section()==='settings'&&!dbErr)return settingsView();
