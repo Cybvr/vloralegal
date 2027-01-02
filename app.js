@@ -299,6 +299,11 @@ function firmView(){
  <label for="note">Notes<textarea id="note" maxlength="3000">${esc(c.note)}</textarea></label>
  <button type="button" data-act="del">${S.sure?'Tap again to delete for good':'Delete client'}</button></div>`;
 }
+// A house for the main site, an arrow for pages inside the portal.
+function setBack(href,label){
+ const b=$('back');b.href=href;b.title=label;b.setAttribute('aria-label',label);
+ b.querySelector('path').setAttribute('d',href.startsWith('http')?'M3 11l9-8 9 8M5.5 9v11h4.5v-6h4v6h4.5V9':'M20 12H4M11 5l-7 7 7 7');
+}
 // The form lives at / and the finished checklist at /dashboard.
 function draw(){
  const page=$('page-'+location.pathname.slice(1).replace(/\/$/,''));
@@ -307,13 +312,12 @@ function draw(){
   $('head').textContent=page.dataset.title;
   document.title=page.dataset.title+' | Vlora Legal';
   $('sub').textContent='';
-  $('back').href=dashboard?'/dashboard/settings':'/';
-  $('back').textContent=dashboard?'Back to Settings':'Back to portal';
+  setBack(dashboard?'/dashboard/settings':'/',dashboard?'Back to Settings':'Back to portal');
   app.replaceChildren(page.content.cloneNode(true));
   document.documentElement.classList.remove('wait');
   return;
  }
- const v=view();if(v==='client'){const to=S.step===3?'/dashboard':'/',there=S.step===3?/^\/dashboard(\/(profile|documents|properties|settings))?\/?$/.test(location.pathname):location.pathname==='/';if(!there)history[S.step===3&&moved?'pushState':'replaceState'](null,'',to)}moved=false;if(v==='firm')markStaff();$('staff').hidden=v==='firm'||!isStaff();$('back').href=v==='firm'?'/':'https://vloralegaladvice.com/';$('back').textContent=v==='firm'?'View Portal':'Back to Main Site';if(v==='firm'){$('head').textContent='Admin';$('sub').textContent='See and manage client entries.'}else{const d=S.step===3;$('head').textContent=d?{profile:'My Profile',documents:'Documents',properties:'Properties',settings:'Settings'}[section()]||'Dashboard':'Albania Visa & Permit Checklist';$('sub').textContent=d?ROUTES[S.a.route]+' permit':'Find the documents you need for your move and business setup.'}app.innerHTML=v==='firm'?adminNav()+firmView():client();if($('listings')){refreshListings();if(!failed&&!shortlistReady())loadCatalog()}pending=false;document.documentElement.classList.remove('wait')}
+ const v=view();if(v==='client'){const to=S.step===3?'/dashboard':'/',there=S.step===3?/^\/dashboard(\/(profile|documents|properties|settings))?\/?$/.test(location.pathname):location.pathname==='/';if(!there)history[S.step===3&&moved?'pushState':'replaceState'](null,'',to)}moved=false;if(v==='firm')markStaff();$('staff').hidden=v==='firm'||!isStaff();v==='firm'?setBack('/','View Portal'):setBack('https://vloralegaladvice.com/','Back to Main Site');if(v==='firm'){$('head').textContent='Admin';$('sub').textContent='See and manage client entries.'}else{const d=S.step===3;$('head').textContent=d?{profile:'My Profile',documents:'Documents',properties:'Properties',settings:'Settings'}[section()]||'Dashboard':'Albania Visa & Permit Checklist';$('sub').textContent=d?ROUTES[S.a.route]+' permit':'Find the documents you need for your move and business setup.'}app.innerHTML=v==='firm'?adminNav()+firmView():client();if($('listings')){refreshListings();if(!failed&&!shortlistReady())loadCatalog()}pending=false;document.documentElement.classList.remove('wait')}
 const soft=()=>{const e=document.activeElement;if(app.contains(e)&&/INPUT|TEXTAREA|SELECT/.test(e.tagName))pending=true;else draw()};
 const go=()=>{draw();scrollTo(0,0)};
 const patch=(c,o)=>{Object.assign(c,o);return save(()=>db.doc('cases/'+c.id).update(o))};
