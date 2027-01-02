@@ -225,8 +225,8 @@ button:disabled {cursor:not-allowed;opacity:.55}
 .top .back {flex:none;justify-content:flex-end;width:44px;height:44px;padding:0;border:0}
 .top-links {display:flex;flex:none;align-items:center;gap:8px}
 .top-links .back {justify-content:center}
-.logout {min-height:44px;padding:0 4px;border:0;background:none;color:inherit;font:500 14px/1 var(--site-sans);white-space:nowrap}
-.logout:hover {color:var(--accent);text-decoration:underline;text-underline-offset:.25em}
+.logout {width:44px;min-height:44px;padding:0;border:0;background:none;color:inherit}
+.logout:hover {color:var(--accent)}
 @media(max-width:680px){
  .top {gap:12px}
  .top-links {gap:0}
